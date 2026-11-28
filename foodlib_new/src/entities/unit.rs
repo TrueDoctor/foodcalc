@@ -1,9 +1,10 @@
+use crate::types::ids::UnitId;
 use bigdecimal::BigDecimal;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Unit {
-    pub id: i32,
+    pub id: UnitId,
     pub name: String,
 }
 
@@ -15,8 +16,8 @@ pub struct NewUnit {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UnitConversion {
-    pub from_unit: i32,
-    pub to_unit: i32,
+    pub from_unit: UnitId,
+    pub to_unit: UnitId,
     pub from_amount: BigDecimal,
     pub to_amount: BigDecimal,
 }
@@ -24,8 +25,8 @@ pub struct UnitConversion {
 // Mapping directly to the conversions materialized view
 #[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
 pub struct ConversionRow {
-    pub from_unit: i32,
-    pub to_unit: i32,
+    pub from_unit: UnitId,
+    pub to_unit: UnitId,
     pub from_amount: BigDecimal,
     pub to_amount: BigDecimal,
 }
