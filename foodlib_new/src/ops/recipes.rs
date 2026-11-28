@@ -300,13 +300,13 @@ impl RecipeOps {
             step.order,
             step.name,
             step.description,
-            duration_to_pg_interval(step.fixed_duration),
-            duration_to_pg_interval(step.duration_per_kg)
+            duration_to_pg_interval(step.fixed_duration)?,
+            duration_to_pg_interval(step.duration_per_kg)?
         )
         .fetch_one(&*self.pool)
         .await?;
 
-        let recipe_step: RecipeStep = record.into();
+        let recipe_step: RecipeStep = record.try_into()?;
         Ok(recipe_step)
     }
 
@@ -328,8 +328,8 @@ impl RecipeOps {
             step.order,
             step.name,
             step.description,
-            duration_to_pg_interval(step.fixed_duration),
-            duration_to_pg_interval(step.duration_per_kg),
+            duration_to_pg_interval(step.fixed_duration)?,
+            duration_to_pg_interval(step.duration_per_kg)?,
         )
         .fetch_optional(&*self.pool)
         .await?
@@ -338,7 +338,7 @@ impl RecipeOps {
             id: step.id.to_string(),
         })?;
 
-        let recipe_step: RecipeStep = record.into();
+        let recipe_step: RecipeStep = record.try_into()?;
         Ok(recipe_step)
     }
 
@@ -381,7 +381,7 @@ impl RecipeOps {
         .fetch_all(&*self.pool)
         .await?;
 
-        let records: Vec<RecipeStep> = records.into_iter().map(|r| r.into()).collect();
+        let records: Vec<RecipeStep> = records.into_iter().map(RecipeStep::try_from).collect::<Result<Vec<_>>>()?;
         Ok(records)
     }
 
@@ -659,8 +659,8 @@ impl RecipeOps {
                 step.order,
                 step.name,
                 step.description,
-                duration_to_pg_interval(step.fixed_duration),
-                duration_to_pg_interval(step.duration_per_kg),
+                duration_to_pg_interval(step.fixed_duration)?,
+                duration_to_pg_interval(step.duration_per_kg)?,
             )
             .execute(&mut *tx)
             .await?;
@@ -681,29 +681,43 @@ struct RecipeStepDB {
     duration_per_kg: sqlx::postgres::types::PgInterval,
 }
 
-impl From<RecipeStepDB> for RecipeStep {
-    fn from(row: RecipeStepDB) -> Self {
-        Self {
+impl TryFrom<RecipeStepDB> for RecipeStep {
+    type Error = Error;
+
+    fn try_from(row: RecipeStepDB) -> Result<Self> {
+        Ok(Self {
             id: RecipeStepId(row.id),
             recipe_id: RecipeId(row.recipe_id),
             order: row.order,
             name: row.name,
             description: row.description,
-            fixed_duration: pg_interval_to_duration(&row.fixed_duration),
-            duration_per_kg: pg_interval_to_duration(&row.duration_per_kg),
-        }
+            fixed_duration: pg_interval_to_duration(&row.fixed_duration)?,
+            duration_per_kg: pg_interval_to_duration(&row.duration_per_kg)?,
+        })
     }
 }
 
-fn pg_interval_to_duration(interval: &sqlx::postgres::types::PgInterval) -> time::Duration {
-    time::Duration::days(interval.days as i64)
-        + time::Duration::microseconds(interval.microseconds)
+fn pg_interval_to_duration(interval: &sqlx::postgres::types::PgInterval) -> Result<time::Duration> {
+    if interval.months != 0 {
+        return Err(Error::Validation {
+            message: format!(
+                "Cannot convert PgInterval with {} months to Duration",
+                interval.months
+            ),
+        });
+    }
+    Ok(time::Duration::days(interval.days as i64)
+        + time::Duration::microseconds(interval.microseconds))
 }
 
-fn duration_to_pg_interval(duration: time::Duration) -> sqlx::postgres::types::PgInterval {
-    sqlx::postgres::types::PgInterval {
+fn duration_to_pg_interval(duration: time::Duration) -> Result<sqlx::postgres::types::PgInterval> {
+    let microseconds = i64::try_from(duration.whole_microseconds()).map_err(|_| Error::Validation {
+        message: "Duration is out of range for PostgreSQL interval".into(),
+    })?;
+
+    Ok(sqlx::postgres::types::PgInterval {
         months: 0,
         days: 0,
-        microseconds: duration.whole_microseconds() as i64,
-    }
+        microseconds,
+    })
 }

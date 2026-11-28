@@ -120,7 +120,7 @@ impl From<UpdateRecipeStepHeader> for RecipeStep {
 }
 
 fn minutes_to_duration(minutes: f64) -> Duration {
-    Duration::minutes(minutes as i64)
+    Duration::microseconds((minutes * 60_000_000.0).round() as i64)
 }
 
 pub async fn handle_name_change(
