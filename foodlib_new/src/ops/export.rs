@@ -3,7 +3,8 @@ use crate::entities::property::Property;
 use crate::entities::recipe::{RecipeStep, SubRecipe};
 use crate::error::{Error, Result};
 use crate::types::ids::{EventId, FoodPrepId, MealId, RecipeId};
-use bigdecimal::{BigDecimal, ToPrimitive};
+use crate::types::decimal::{Amount};
+use bigdecimal::ToPrimitive;
 use sqlx::PgPool;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -128,8 +129,10 @@ impl ExportOps {
             entity: "Meal",
             id: meal_id.to_string(),
         })?;
-        let total_energy = BigDecimal::from(row.servings) * row.energy_per_serving;
-        let weight = self.calc_energy_to_weight(row.recipe_id, total_energy).await?;
+        let total_energy = Amount::from(row.servings) * row.energy_per_serving;
+        let weight = self
+            .calc_energy_to_weight(row.recipe_id, total_energy)
+            .await?;
         let format = format_description::parse("[day].[month].[year] [hour]:[minute]").unwrap();
         let date = row.start_time.format(&format).unwrap();
         // A meal assumes any prepped subrecipe that is available at its serving
@@ -139,7 +142,7 @@ impl ExportOps {
             .await
             .map(|w| w.ids_available_at(row.start_time, None))
             .unwrap_or_default();
-        let mut info = self.fetch_recipe_info(row.recipe_id, weight, date).await?;
+        let mut info = self.fetch_recipe_info(row.recipe_id, &weight, date).await?;
         info.prepped_subrecipe_ids = prepped;
         Ok(info)
     }
@@ -158,7 +161,9 @@ impl ExportOps {
         })?;
 
         let weight = sqlx::query!(
-            r#"SELECT COALESCE(SUM(weight), 0) as "total_weight!" FROM prep_ingredients_with_duplicates WHERE prep_id = $1"#,
+            r#"SELECT COALESCE(SUM(weight), 0) as "total_weight!: Amount" 
+                FROM prep_ingredients_with_duplicates 
+                WHERE prep_id = $1"#,
             prep_id.get()
         )
         .fetch_one(&*self.pool)
@@ -177,7 +182,9 @@ impl ExportOps {
             .map(|w| w.ids_available_at(prep.prep_date, Some(prep.recipe_id)))
             .unwrap_or_default();
 
-        let mut info = self.fetch_recipe_info(prep.recipe_id, weight, date).await?;
+        let mut info = self
+            .fetch_recipe_info(prep.recipe_id, &weight, date)
+            .await?;
         info.is_prep = true;
         info.prep_for = self.fetch_prep_allocation(prep_id).await.unwrap_or_default();
         info.prepped_subrecipe_ids = prepped;
@@ -204,7 +211,10 @@ impl ExportOps {
             // `meal.weight` is already the scaled total recipe weight (same
             // derivation as calc_energy_to_weight), so reuse it directly.
             let date = meal.start_time.format(&format).unwrap_or_default();
-            match self.fetch_recipe_info(meal.recipe_id, meal.weight.clone(), date).await {
+            match self
+                .fetch_recipe_info(meal.recipe_id, &meal.weight, date)
+                .await
+            {
                 Ok(mut info) => {
                     info.prepped_subrecipe_ids = windows.ids_available_at(meal.start_time, None);
                     items.push((meal.start_time, info));
@@ -226,9 +236,9 @@ impl ExportOps {
             let weight = prep_weights
                 .get(&prep.id)
                 .cloned()
-                .unwrap_or_else(|| BigDecimal::from(0));
+                .unwrap_or_else(|| Amount::from(0));
             let date = prep.prep_date.format(&format).unwrap();
-            match self.fetch_recipe_info(prep.recipe_id, weight, date).await {
+            match self.fetch_recipe_info(prep.recipe_id, &weight, date).await {
                 Ok(mut info) => {
                     info.is_prep = true;
                     info.prep_for = prep_allocations.get(&prep.id).cloned().unwrap_or_default();
@@ -248,7 +258,7 @@ impl ExportOps {
     pub async fn fetch_subrecipes(
         &self,
         recipe_id: RecipeId,
-        weight: BigDecimal,
+        weight: &Amount,
     ) -> Result<Vec<SubRecipe>> {
         let mut subrecipes = sqlx::query_as!(
             SubRecipe,
@@ -266,7 +276,7 @@ impl ExportOps {
             WHERE recipe_id = $2
             ORDER BY recipe, subrecipe_id, ingredient
             "#,
-            weight,
+            weight as &Amount,
             recipe_id.get(),
         )
         .fetch_all(&*self.pool)
@@ -290,9 +300,9 @@ impl ExportOps {
         calories: u32,
         date: String,
     ) -> Result<RecipeInfo> {
-        let total_calories = BigDecimal::from((calories as f64 * people) as u64);
+        let total_calories = Amount::from((calories as f64 * people) as u64);
         let weight = self.calc_energy_to_weight(recipe_id, total_calories).await?;
-        self.fetch_recipe_info(recipe_id, weight, date).await
+        self.fetch_recipe_info(recipe_id, &weight, date).await
     }
 
     pub async fn fetch_subrecipes_from_user_input(
@@ -301,14 +311,16 @@ impl ExportOps {
         people: f64,
         calories: u32,
     ) -> Result<Vec<SubRecipe>> {
-        let total_calories = BigDecimal::from((calories as f64 * people) as u64);
+        let total_calories = Amount::from((calories as f64 * people) as u64);
         let weight = self.calc_energy_to_weight(recipe_id, total_calories).await?;
-        self.fetch_subrecipes(recipe_id, weight).await
+        self.fetch_subrecipes(recipe_id, &weight).await
     }
 
-    async fn calc_energy_to_weight(&self, recipe_id: RecipeId, energy: BigDecimal) -> Result<BigDecimal> {
+    async fn calc_energy_to_weight(&self, recipe_id: RecipeId, energy: Amount) -> Result<Amount> {
         let recipe_stats = sqlx::query!(
-            r#"SELECT weight, energy FROM recipe_stats WHERE recipe_id = $1"#,
+            r#"SELECT weight as "weight: Amount", energy  as "energy: Amount" 
+                FROM recipe_stats 
+                WHERE recipe_id = $1"#,
             recipe_id.get(),
         )
         .fetch_one(&*self.pool)
@@ -322,18 +334,18 @@ impl ExportOps {
             entity: "recipe_stats.energy",
             id: recipe_id.to_string(),
         })?;
-        if recipe_energy == BigDecimal::from(0) {
+        if recipe_energy.is_zero() {
             return Err(Error::Validation {
                 message: format!("recipe {recipe_id} has zero energy"),
             });
         }
-        Ok(recipe_weight / recipe_energy * energy)
+        Ok(energy * (recipe_weight / recipe_energy))
     }
 
     async fn fetch_recipe_info(
         &self,
         recipe_id: RecipeId,
-        weight: BigDecimal,
+        weight: &Amount,
         date: String,
     ) -> Result<RecipeInfo> {
         let mut subrecipes = self.fetch_subrecipes(recipe_id, weight).await?;
@@ -432,10 +444,10 @@ impl ExportOps {
     async fn event_prep_weights(
         &self,
         event_id: EventId,
-    ) -> Result<std::collections::HashMap<FoodPrepId, BigDecimal>> {
+    ) -> Result<std::collections::HashMap<FoodPrepId, Amount>> {
         let rows = sqlx::query!(
             r#"
-            SELECT d.prep_id as "prep_id!: FoodPrepId", COALESCE(SUM(d.weight), 0) as "weight!"
+            SELECT d.prep_id as "prep_id!: FoodPrepId", COALESCE(SUM(d.weight), 0) as "weight!: Amount"
             FROM prep_ingredients_with_duplicates d
             JOIN food_prep fp ON fp.prep_id = d.prep_id
             WHERE fp.event_id = $1

@@ -1,9 +1,9 @@
-use bigdecimal::BigDecimal;
 use crate::types::ids::{
-    EventId, FoodPrepId, GroupId, IngredientId, IngredientSourceId, InventoryId, PlaceId, RecipeId, ShoppingTourId,
-    StoreId,
+    EventId, FoodPrepId, GroupId, IngredientId, IngredientSourceId, InventoryId, PlaceId, RecipeId,
+    ShoppingTourId, StoreId,
 };
 
+use crate::types::decimal::{Amount, Money};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
@@ -21,7 +21,7 @@ pub struct Event {
     pub id: EventId,
     pub name: String,
     pub comment: Option<String>,
-    pub budget: Option<BigDecimal>,
+    pub budget: Option<Money>,
     pub group_id: GroupId,
 }
 
@@ -44,10 +44,10 @@ pub struct EventSummary {
     pub id: EventId,
     pub name: String,
     pub comment: Option<String>,
-    pub budget: Option<BigDecimal>,
+    pub budget: Option<Money>,
     pub group_id: GroupId,
     pub meal_count: i64,
-    pub total_cost: BigDecimal,
+    pub total_cost: Money,
     #[serde(with = "time::serde::rfc3339::option")]
     pub first_meal: Option<OffsetDateTime>,
     #[serde(with = "time::serde::rfc3339::option")]
@@ -104,9 +104,9 @@ pub struct ShoppingListItem {
     pub event_name: String,
     pub ingredient_id: IngredientId,
     pub ingredient_name: String,
-    pub weight: BigDecimal,
-    pub energy: BigDecimal,
-    pub price: Option<BigDecimal>,
+    pub weight: Amount,
+    pub energy: Amount,
+    pub price: Option<Money>,
     pub tour_id: Option<ShoppingTourId>,
     pub category: Option<String>,
 }
@@ -120,10 +120,10 @@ pub struct ShoppingListItem {
 pub struct ShoppingListItemWithUsage {
     pub ingredient_id: IngredientId,
     pub ingredient_name: String,
-    pub weight: BigDecimal,
-    pub price: Option<BigDecimal>,
+    pub weight: Amount,
+    pub price: Option<Money>,
     pub category: Option<String>,
-    pub recipe_usage: Vec<(String, BigDecimal)>,
+    pub recipe_usage: Vec<(String, Amount)>,
 }
 
 /// Custom type for ingredients without a shopping tour
@@ -131,7 +131,7 @@ pub struct ShoppingListItemWithUsage {
 pub struct IngredientWithoutTour {
     pub ingredient_id: IngredientId,
     pub ingredient_name: String,
-    pub weight: Option<BigDecimal>,
+    pub weight: Option<Amount>,
     pub store_name: String,
 }
 
@@ -141,4 +141,3 @@ pub struct EventInventory {
     pub event_id: EventId,
     pub inventory_id: InventoryId,
 }
-

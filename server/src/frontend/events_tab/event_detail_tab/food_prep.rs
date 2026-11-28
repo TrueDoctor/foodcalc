@@ -1,18 +1,18 @@
 use std::collections::hash_map::Entry;
 
-use axum::{
-    extract::{Form, Path, State},
-    routing::{delete, get, post},
-};
-use foodlib_new::{auth_context::AuthCtx, event::FoodPrep, recipe::Recipe};
-use maud::{html, Markup};
-use serde::Deserialize;
-use time::{macros::format_description, OffsetDateTime};
-use foodlib_new::types::ids::{EventId, FoodPrepId, RecipeId};
 use crate::{
     frontend::{events_tab::event_detail_tab, html_error, icons, MResponse},
     FoodLib, MyAppState,
 };
+use axum::{
+    extract::{Form, Path, State},
+    routing::{delete, get, post},
+};
+use foodlib_new::types::ids::{EventId, FoodPrepId, RecipeId};
+use foodlib_new::{auth_context::AuthCtx, event::FoodPrep, recipe::Recipe};
+use maud::{html, Markup};
+use serde::Deserialize;
+use time::{macros::format_description, OffsetDateTime};
 
 pub(crate) fn food_prep_router() -> axum::Router<MyAppState> {
     axum::Router::new()
@@ -42,16 +42,14 @@ async fn create_inline(
     Form(form): Form<InlinePrepForm>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
-    let prep_date =
-        super::shopping_tours::parse_datetime_local(&form.prep_date)?;
+    let prep_date = super::shopping_tours::parse_datetime_local(&form.prep_date)?;
     let use_from = form
         .use_from
         .as_deref()
         .filter(|s| !s.is_empty())
         .map(super::shopping_tours::parse_datetime_local)
         .transpose()?;
-    let use_until =
-        super::shopping_tours::parse_datetime_local(&form.use_until)?;
+    let use_until = super::shopping_tours::parse_datetime_local(&form.use_until)?;
     foodlib
         .events()
         .add_food_prep(FoodPrep {

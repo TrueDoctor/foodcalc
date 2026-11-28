@@ -5,10 +5,11 @@ use crate::types::ids::{
     ShoppingTourId, StoreId, UserId,
 };
 
+use bigdecimal::BigDecimal;
 use sqlx::PgPool;
 use std::sync::Arc;
-use bigdecimal::BigDecimal;
 use time::OffsetDateTime;
+use crate::types::decimal::{Amount, Money};
 
 /// Operations for managing events and their associated data
 pub struct EventOps {
@@ -25,18 +26,22 @@ impl EventOps {
         let record = sqlx::query_as!(
             Event,
             r#"
-            INSERT INTO events (event_name, comment, budget, group_id)
-            VALUES ($1, $2, $3, $4)
-            RETURNING event_id as "id: EventId", event_name as name, comment, budget , group_id as "group_id: GroupId"
-            "#,
+        INSERT INTO events (event_name, comment, budget, group_id)
+        VALUES ($1, $2, $3, $4)
+        RETURNING
+            event_id as "id: EventId",
+            event_name as name,
+            comment,
+            budget as "budget: Money",
+            group_id as "group_id: GroupId"
+        "#,
             event.name,
             event.comment,
-            event.budget,
+            event.budget as Option<Money>,
             event.group_id.get(),
         )
         .fetch_one(&*self.pool)
         .await?;
-
         Ok(record)
     }
 
@@ -45,12 +50,12 @@ impl EventOps {
         let record = sqlx::query_as!(
             Event,
             r#"
-            SELECT 
+            SELECT
                 event_id as "id: EventId",
                 event_name as name,
                 comment,
                 group_id as "group_id: GroupId",
-                budget
+                budget as "budget: Money"
             FROM events 
             WHERE event_id = $1
             "#,
@@ -74,11 +79,16 @@ impl EventOps {
             UPDATE events
             SET event_name = $1, comment = $2, budget = $3
             WHERE event_id = $4
-            RETURNING event_id as "id: EventId", event_name as name, comment, budget , group_id as "group_id: GroupId"
+            RETURNING
+                event_id as "id: EventId",
+                event_name as name,
+                comment,
+                budget as "budget: Money",
+                group_id as "group_id: GroupId"
             "#,
             event.name,
             event.comment,
-            event.budget,
+            event.budget as Option<Money>,
             event.id.get()
         )
         .fetch_optional(&*self.pool)
@@ -112,9 +122,12 @@ impl EventOps {
             .execute(&mut *tx)
             .await?;
 
-        sqlx::query!("DELETE FROM event_source_overrides WHERE event_id = $1", id.get())
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query!(
+            "DELETE FROM event_source_overrides WHERE event_id = $1",
+            id.get()
+        )
+        .execute(&mut *tx)
+        .await?;
 
         sqlx::query!("DELETE FROM shopping_tours WHERE event_id = $1", id.get())
             .execute(&mut *tx)
@@ -124,9 +137,12 @@ impl EventOps {
             .execute(&mut *tx)
             .await?;
 
-        sqlx::query!("DELETE FROM event_inventories WHERE event_id = $1", id.get())
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query!(
+            "DELETE FROM event_inventories WHERE event_id = $1",
+            id.get()
+        )
+        .execute(&mut *tx)
+        .await?;
 
         // Finally delete the event
         let result = sqlx::query!("DELETE FROM events WHERE event_id = $1", id.get())
@@ -153,12 +169,12 @@ impl EventOps {
             Event,
             r#"
             SELECT 
-                event_id as id,
+                event_id as "id: EventId",
                 event_name as name,
                 comment,
                 group_id as "group_id: GroupId",
-                budget
-            FROM events 
+                budget as "budget: Money"
+            FROM events
             WHERE event_id = $1
             "#,
             id.get()
@@ -174,11 +190,16 @@ impl EventOps {
             r#"
             INSERT INTO events (event_name, comment, budget, group_id)
             VALUES ($1, $2, $3, $4)
-            RETURNING event_id as "id: EventId", event_name as name, comment, budget, group_id as "group_id: GroupId"
+            RETURNING
+                event_id as "id: EventId",
+                event_name as name,
+                comment,
+                budget as "budget: Money",
+                group_id as "group_id: GroupId"
             "#,
             new_name,
             event.comment,
-            event.budget,
+            event.budget as Option<Money>,
             new_group_id.get(),
         )
         .fetch_one(&mut *tx)
@@ -200,14 +221,13 @@ impl EventOps {
                     meal.place_id.get(),
                     meal.start_time,
                     meal.end_time,
-                    meal.energy,
+                    meal.energy as Amount,
                     meal.servings,
                     meal.comment,
                 )
                 .execute(&mut *tx)
                 .await?;
         }
-
         // Duplicate event source overrides
         let overrides = sqlx::query_as!(
             SourceOverride,
@@ -331,7 +351,7 @@ impl EventOps {
                 event_name as name,
                 events.comment,
                 group_id as "group_id: GroupId",
-                budget
+                budget as "budget: Money"
             FROM events
             LEFT JOIN event_meals USING (event_id)
             WHERE group_id IN (
@@ -358,7 +378,7 @@ impl EventOps {
                 event_name as name,
                 events.comment,
                 group_id as "group_id: GroupId",
-                budget
+                budget as "budget: Money"
             FROM events LEFT JOIN event_meals USING (event_id)
             GROUP BY event_id, event_name, events.comment, group_id, budget
             ORDER BY MIN(start_time) DESC
@@ -524,8 +544,8 @@ impl EventOps {
             SELECT sti.ingredient_id AS "ingredient_id!: IngredientId",
                    sti.ingredient AS "ingredient_name!",
                    sti.recipe AS "recipe!",
-                   SUM(sti.weight) AS "weight!",
-                   beis.price AS price_per_unit,
+                   SUM(sti.weight) AS "weight!: Amount",
+                   beis.price AS "price_per_unit: Money",
                    mc.category AS "category?"
             FROM shopping_tour_ingredients sti
             LEFT JOIN best_event_ingredient_sources beis
@@ -556,7 +576,7 @@ impl EventOps {
                     weight: row.weight.clone(),
                     // Price is per-unit × total weight; multiply once weight is
                     // fully summed below. Stash per-unit here, finalize after.
-                    price: row.price_per_unit.clone(),
+                    price: row.price_per_unit,
                     category: row.category,
                     recipe_usage: vec![(row.recipe, row.weight)],
                 }),
@@ -566,15 +586,19 @@ impl EventOps {
         // view's `SUM(weight) * price`). A negative sentinel (-1) means "no
         // source priced", which we surface as None.
         for item in &mut items {
-            item.price = item.price.as_ref().and_then(|per_unit| {
-                (per_unit >= &BigDecimal::from(0)).then(|| per_unit * &item.weight)
-            });
+            item.price = item
+                .price
+                .as_ref()
+                .and_then(|per_unit| (per_unit >= &Money::zero()).then(|| per_unit * &item.weight));
         }
         Ok(items)
     }
 
     /// Gets the shopping list for a specific tour
-    pub async fn get_shopping_list(&self, tour_id: ShoppingTourId) -> Result<Vec<ShoppingListItem>> {
+    pub async fn get_shopping_list(
+        &self,
+        tour_id: ShoppingTourId,
+    ) -> Result<Vec<ShoppingListItem>> {
         let records = sqlx::query_as!(
             ShoppingListItem,
             r#"
@@ -583,9 +607,9 @@ impl EventOps {
                 event_name as "event_name!",
                 ingredient_id as "ingredient_id!: IngredientId",
                 ingredient as "ingredient_name!",
-                weight as "weight!",
-                energy as "energy!",
-                price,
+                weight as "weight!: Amount",
+                energy as "energy!: Amount",
+                price as "price: Money",
                 tour_id as "tour_id: ShoppingTourId",
                 category
             FROM shopping_list
@@ -601,7 +625,10 @@ impl EventOps {
     }
 
     /// Gets all shopping list items for an event
-    pub async fn get_event_shopping_list(&self, event_id: EventId) -> Result<Vec<ShoppingListItem>> {
+    pub async fn get_event_shopping_list(
+        &self,
+        event_id: EventId,
+    ) -> Result<Vec<ShoppingListItem>> {
         let records = sqlx::query_as!(
             ShoppingListItem,
             r#"
@@ -610,9 +637,9 @@ impl EventOps {
                 event_name as "event_name!",
                 ingredient_id as "ingredient_id!: IngredientId",
                 ingredient as "ingredient_name!",
-                weight as "weight!",
-                energy as "energy!",
-                price,
+                weight as "weight!: Amount",
+                energy as "energy!: Amount",
+                price as "price: Money",
                 tour_id as "tour_id: ShoppingTourId",
                 category
             FROM shopping_list
@@ -638,7 +665,7 @@ impl EventOps {
         SELECT
             ingredient_id as "ingredient_id!: IngredientId",
             ingredient as "ingredient_name!",
-            sum(weight) as "weight",
+            sum(weight) as "weight: Amount",
             coalesce(sn.name, 'No Store') as "store_name!"
         FROM shopping_tour_ingredients_without_tour
         LEFT JOIN stores sn USING (store_id)
@@ -867,7 +894,11 @@ impl EventOps {
     }
 
     /// Removes a source override
-    pub async fn delete_source_override(&self, event_id: EventId, source_id: IngredientSourceId) -> Result<()> {
+    pub async fn delete_source_override(
+        &self,
+        event_id: EventId,
+        source_id: IngredientSourceId,
+    ) -> Result<()> {
         let result = sqlx::query!(
             r#"
             DELETE FROM event_source_overrides
@@ -917,7 +948,11 @@ impl EventOps {
     }
 
     /// Associates an inventory with an event
-    pub async fn add_inventory(&self, event_id: EventId, inventory_id: InventoryId) -> Result<EventInventory> {
+    pub async fn add_inventory(
+        &self,
+        event_id: EventId,
+        inventory_id: InventoryId,
+    ) -> Result<EventInventory> {
         let record = sqlx::query_as!(
             EventInventory,
             r#"
@@ -935,7 +970,11 @@ impl EventOps {
     }
 
     /// Removes an inventory association from an event
-    pub async fn remove_inventory(&self, event_id: EventId, inventory_id: InventoryId) -> Result<()> {
+    pub async fn remove_inventory(
+        &self,
+        event_id: EventId,
+        inventory_id: InventoryId,
+    ) -> Result<()> {
         let result = sqlx::query!(
             r#"
             DELETE FROM event_inventories
@@ -1003,7 +1042,7 @@ impl EventOps {
                 e.event_name as name,
                 e.comment,
                 e.group_id as "group_id: GroupId",
-                e.budget 
+                e.budget as "budget: Money"
             FROM events e
             LEFT JOIN event_meals em ON e.event_id = em.event_id
             LEFT JOIN food_prep fp ON e.event_id = fp.event_id
@@ -1036,7 +1075,7 @@ impl EventOps {
                 e.event_name as name,
                 e.comment,
                 e.group_id,
-                e.budget
+                e.budget as "budget: Money"
             FROM events e
             LEFT JOIN event_meals em ON e.event_id = em.event_id
             LEFT JOIN food_prep fp ON e.event_id = fp.event_id
@@ -1063,7 +1102,7 @@ impl EventOps {
                 event_name as name,
                 comment,
                 group_id,
-                budget
+                budget as "budget: Money"
             FROM events
             WHERE LOWER(event_name) LIKE $1
             ORDER BY event_name

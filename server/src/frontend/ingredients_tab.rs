@@ -1,4 +1,7 @@
+use super::{IResponse, MResponse};
+use crate::frontend::{icons, move_group, LOGIN_URL};
 use crate::FoodLib;
+use crate::MyAppState;
 use axum::extract::{Form, Path, Query};
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
@@ -7,6 +10,9 @@ use bigdecimal::BigDecimal;
 use foodlib_new::auth::AuthBackend;
 use foodlib_new::auth_context::AuthCtx;
 use foodlib_new::ingredient::IngredientWithSource;
+use foodlib_new::types::ids::{
+    GroupId, IngredientId, IngredientSourceId, PropertyId, StoreId, UnitId,
+};
 use foodlib_new::user::User;
 use foodlib_new::{
     error::Error,
@@ -14,12 +20,9 @@ use foodlib_new::{
     store::Store,
 };
 use maud::{html, Markup};
-use num::{FromPrimitive, ToPrimitive};
+use num::{FromPrimitive};
 use serde::Deserialize;
-use foodlib_new::types::ids::{GroupId, IngredientId, IngredientSourceId, PropertyId, StoreId, UnitId};
-use super::{IResponse, MResponse};
-use crate::frontend::{icons, move_group, LOGIN_URL};
-use crate::MyAppState;
+use foodlib_new::types::decimal::{Amount, Money};
 
 pub(crate) fn ingredients_router() -> axum::Router<MyAppState> {
     axum::Router::new()
@@ -119,6 +122,7 @@ async fn update_source(
     }
 
     let data = form.0;
+    let price_dec = BigDecimal::from_f64(data.price).unwrap();
 
     if !(source_id.is_valid() || source_id.is_unset()) {
         // Creating a new source
@@ -126,8 +130,8 @@ async fn update_source(
             id: IngredientSourceId::invalid(),
             ingredient_id,
             store_id: data.store_id,
-            package_size: data.weight,
-            price: BigDecimal::from_f64(data.price).unwrap(),
+            package_size: Amount::from(data.weight.clone()),
+            price: Money::from(price_dec),
             unit_id: UnitId::unset(),
             url: data.url,
             comment: data.comment,
@@ -141,8 +145,8 @@ async fn update_source(
             id: source_id,
             ingredient_id,
             store_id: data.store_id,
-            package_size: data.weight,
-            price: BigDecimal::from_f64(data.price).unwrap(),
+            package_size: Amount::from(data.weight.clone()),
+            price: Money::from(price_dec),
             unit_id: UnitId::unset(),
             url: data.url,
             comment: data.comment,
@@ -445,7 +449,11 @@ async fn sources_table(foodlib: FoodLib, user: Option<User>, id: Path<Ingredient
     })
 }
 
-async fn properties_dialog(foodlib: FoodLib, user: Option<User>, id: Path<IngredientId>) -> MResponse {
+async fn properties_dialog(
+    foodlib: FoodLib,
+    user: Option<User>,
+    id: Path<IngredientId>,
+) -> MResponse {
     let props = foodlib.properties().get_ingredient_properties(id.0).await?;
     let ingredient = foodlib.ingredients().get(id.0).await?;
 
@@ -730,7 +738,7 @@ fn format_ingredient_source(
                 }
             }
             td data-label="Weight (kg)" { input class="text" name="weight" value=(source.package_size) disabled[!can_edit]; }
-            td data-label="Price (€)" { input class="text" name="price" value=(source.price.to_f64().unwrap()) disabled[!can_edit]; }
+            td data-label="Price (€)" { input class="text" name="price" value=(source.price.to_f64()) disabled[!can_edit]; }
             td data-label="URL" { input class="text" name="url" value=(source.url.clone().unwrap_or_default()) disabled[!can_edit]; }
             @if can_edit {
                 td class="no-label" { button class="btn btn-primary" hx-post=(format!("/ingredients/sources/{}/{}", ingredient_id, source.id)) hx-include="closest tr" hx-target="#popup" hx-swap="outerHTML" { "Update" } }

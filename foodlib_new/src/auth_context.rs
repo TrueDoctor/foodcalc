@@ -7,8 +7,10 @@ use std::sync::Arc;
 use crate::auth::AuthSession;
 use crate::entities::user::User;
 use crate::error::{Error, Result};
+use crate::types::ids::{
+    EventId, FoodPrepId, GroupId, IngredientId, InventoryId, MealId, RecipeId, ShoppingTourId,
+};
 use crate::FoodLib;
-use crate::types::ids::{EventId, FoodPrepId, GroupId, IngredientId, InventoryId, MealId, RecipeId, ShoppingTourId};
 
 /// Authenticated user together with the IDs of every group they belong to.
 ///
@@ -175,9 +177,7 @@ where
             .map_err(|_| Error::Misc("FoodLib extension missing".into()))?;
 
         let groups = foodlib.users().get_user_groups(user.id).await?;
-        let group_ids = groups.into_iter()
-            .map(|g| g.id)
-            .collect();
+        let group_ids = groups.into_iter().map(|g| g.id).collect();
 
         Ok(AuthCtx {
             user,

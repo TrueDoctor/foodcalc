@@ -1,15 +1,9 @@
-use bigdecimal::BigDecimal;
-use pretty_assertions::assert_eq;
 use std::str::FromStr;
+use crate::types::decimal::{Amount, Money};
+use pretty_assertions::assert_eq;
 
-use crate::types::ids::{
-    GroupId, IngredientId, IngredientSourceId, PropertyId, StoreId, UnitId,
-};
-use crate::{
-    entities::ingredient::*,
-    error::Error,
-    ops::ingredients::IngredientOps,
-};
+use crate::types::ids::{GroupId, IngredientId, IngredientSourceId, PropertyId, StoreId, UnitId};
+use crate::{entities::ingredient::*, error::Error, ops::ingredients::IngredientOps};
 
 #[sqlx::test(fixtures("../fixtures/minimal.sql"))]
 async fn test_create_ingredient(pool: sqlx::PgPool) {
@@ -18,7 +12,7 @@ async fn test_create_ingredient(pool: sqlx::PgPool) {
     let ingredient = Ingredient {
         id: IngredientId::invalid(), // Will be replaced by DB
         name: "Test Ingredient".to_string(),
-        energy: BigDecimal::from_str("10.5").unwrap(),
+        energy: Amount::from_str("10.5").unwrap(),
         comment: Some("Test comment".to_string()),
         group_id: GroupId(1),
     };
@@ -41,7 +35,7 @@ async fn test_get_ingredient(pool: sqlx::PgPool) {
     // Get existing ingredient from fixture
     let ingredient = ops.get(IngredientId(1)).await.unwrap();
     assert_eq!(ingredient.name, "Pasta");
-    assert_eq!(ingredient.energy, BigDecimal::from_str("15.7").unwrap());
+    assert_eq!(ingredient.energy, Amount::from_str("15.7").unwrap());
 
     // Test getting non-existent ingredient
     let err = ops.get(IngredientId(9999)).await.unwrap_err();
@@ -54,7 +48,7 @@ async fn test_get_by_name(pool: sqlx::PgPool) {
 
     let ingredient = ops.get_by_name("Pasta").await.unwrap();
     assert_eq!(ingredient.id, IngredientId(1));
-    assert_eq!(ingredient.energy, BigDecimal::from_str("15.7").unwrap());
+    assert_eq!(ingredient.energy, Amount::from_str("15.7").unwrap());
 
     let err = ops.get_by_name("NonExistentIngredient").await.unwrap_err();
     assert!(matches!(err, Error::NotFound { .. }));
@@ -66,7 +60,7 @@ async fn test_update_ingredient(pool: sqlx::PgPool) {
 
     let mut ingredient = ops.get(IngredientId(1)).await.unwrap();
     ingredient.name = "Updated Pasta".to_string();
-    ingredient.energy = BigDecimal::from_str("16.0").unwrap();
+    ingredient.energy = Amount::from_str("16.0").unwrap();
     ingredient.comment = Some("Updated comment".to_string());
 
     let updated = ops.update(ingredient.clone()).await.unwrap();
@@ -86,7 +80,7 @@ async fn test_delete_ingredient(pool: sqlx::PgPool) {
         .create(Ingredient {
             id: IngredientId::invalid(),
             name: "Ingredient To Delete".to_string(),
-            energy: BigDecimal::from(1),
+            energy: Amount::from(1),
             comment: None,
             group_id: GroupId(1),
         })
@@ -98,9 +92,9 @@ async fn test_delete_ingredient(pool: sqlx::PgPool) {
         id: IngredientSourceId::invalid(),
         ingredient_id: ingredient.id,
         store_id: StoreId(1),
-        package_size: BigDecimal::from(1),
+        package_size: Amount::from(1),
         unit_id: UnitId(0),
-        price: BigDecimal::from(1),
+        price: Money::from(1),
         url: None,
         comment: None,
     })
@@ -110,7 +104,7 @@ async fn test_delete_ingredient(pool: sqlx::PgPool) {
     ops.add_weight(IngredientWeight {
         ingredient_id: ingredient.id,
         unit_id: UnitId(1),
-        weight: BigDecimal::from_str("0.001").unwrap(),
+        weight: Amount::from_str("0.001").unwrap(),
     })
     .await
     .unwrap();
@@ -144,9 +138,9 @@ async fn test_ingredient_sources(pool: sqlx::PgPool) {
         id: IngredientSourceId::invalid(),
         ingredient_id: IngredientId(1),
         store_id: StoreId(1),
-        package_size: BigDecimal::from(2),
+        package_size: Amount::from(2),
         unit_id: UnitId(0),
-        price: BigDecimal::from_str("5.99").unwrap(),
+        price: Money::from_str("5.99").unwrap(),
         url: Some("https://example.com".to_string()),
         comment: Some("Test source".to_string()),
     };
@@ -158,7 +152,7 @@ async fn test_ingredient_sources(pool: sqlx::PgPool) {
 
     // Test updating source
     let mut updated = created.clone();
-    updated.price = BigDecimal::from_str("6.99").unwrap();
+    updated.price = Money::from_str("6.99").unwrap();
     let result = ops.update_source(updated.clone()).await.unwrap();
     assert_eq!(result, updated);
 
@@ -179,7 +173,7 @@ async fn test_ingredient_weights(pool: sqlx::PgPool) {
     let weight = IngredientWeight {
         ingredient_id: IngredientId(1),
         unit_id: UnitId(4), // pieces
-        weight: BigDecimal::from_str("0.1").unwrap(),
+        weight: Amount::from_str("0.1").unwrap(),
     };
 
     // Test adding weight
@@ -188,7 +182,7 @@ async fn test_ingredient_weights(pool: sqlx::PgPool) {
 
     // Test updating weight
     let mut updated = weight.clone();
-    updated.weight = BigDecimal::from_str("0.15").unwrap();
+    updated.weight = Amount::from_str("0.15").unwrap();
     let result = ops.update_weight(updated.clone()).await.unwrap();
     assert_eq!(result, updated);
 

@@ -4,9 +4,10 @@ use crate::{
 };
 
 use crate::types::ids::{EventId, IngredientId, MealId, PlaceId, RecipeId};
+use crate::types::decimal::{Amount, Money};
+use bigdecimal::BigDecimal;
 use sqlx::PgPool;
 use std::sync::Arc;
-use bigdecimal::BigDecimal;
 use time::OffsetDateTime;
 
 #[derive(Clone)]
@@ -186,7 +187,7 @@ impl MealOps {
         place_id: PlaceId,
         start_time: OffsetDateTime,
         end_time: OffsetDateTime,
-        energy: BigDecimal,
+        energy: Amount,
         servings: i32,
         comment: Option<String>,
     ) -> Result<()> {
@@ -207,7 +208,7 @@ impl MealOps {
             place_id.get(),
             start_time,
             end_time,
-            energy,
+            energy.0,
             servings,
             comment,
             meal_id.get()
@@ -235,7 +236,7 @@ impl MealOps {
         place_id: PlaceId,
         start_time: OffsetDateTime,
         end_time: OffsetDateTime,
-        energy: BigDecimal,
+        energy: Amount,
         servings: i32,
         comment: Option<String>,
     ) -> Result<MealId> {
@@ -250,7 +251,7 @@ impl MealOps {
             place_id.get(),
             start_time,
             end_time,
-            energy,
+            energy.0,
             servings,
             comment,
         )
@@ -400,7 +401,7 @@ impl MealOps {
                 meal.recipe_id.get(),
                 meal.place_id.get(),
                 meal.comment,
-                meal.energy,
+                meal.energy.0,
                 meal.servings,
                 meal.start_time,
                 meal.end_time

@@ -3,7 +3,6 @@ use axum::{
     extract::{Form, Path, State},
     routing::{delete, get, post},
 };
-use bigdecimal::ToPrimitive;
 use foodlib_new::{
     auth_context::AuthCtx,
     error::{Error, Result},
@@ -109,7 +108,7 @@ async fn render_meal_prices(
         .await?
         .budget
         .as_ref()
-        .and_then(|b| b.to_f64())
+        .map(|b| b.to_f64())
         .filter(|b| *b > 0.0);
     let total_color = match budget {
         Some(b) if event_total > b => "text-red-600 dark:text-red-400",
@@ -433,7 +432,7 @@ pub async fn event_form(foodlib: FoodLib, ctx: AuthCtx, Path(event_id): Path<Eve
                 div class="flex flex-row items-center gap-1 whitespace-nowrap" {
                     span class="font-semibold" id="event-total-price" { "Total …" }
                     span { "/" }
-                    input name="budget" class="text w-24" type="text" value=(event.budget.as_ref().and_then(|x|x.to_f64()).unwrap_or(0.));
+                    input name="budget" class="text w-24" type="text" value=(event.budget.as_ref().map(|x| x.to_f64()).unwrap_or(0.));
                 }
                 (owner_select)
                 button class="btn btn-primary " hx-post=(format!("/events/edit/{}", event_id)) hx-include="closest #event_form" hx-target="#content" hx-swap="innerHTML" hx-indicator=".htmx-indicator" {"Submit"}
@@ -524,6 +523,7 @@ async fn ingredients_per_serving(foodlib: FoodLib, meal_id: Path<MealId>) -> MRe
 use bigdecimal::BigDecimal;
 use std::collections::HashMap;
 use foodlib_new::types::ids::{EventId, FoodPrepId, GroupId, IngredientId, IngredientSourceId, MealId, StoreId};
+use foodlib_new::types::decimal::{Amount, Money};
 
 async fn render_ingredients_without_tours(
     foodlib: FoodLib,
@@ -554,10 +554,10 @@ async fn render_ingredients_without_tours(
             ingredient
                 .weight
                 .clone()
-                .unwrap_or(BigDecimal::from_f64(-1.).unwrap())
+                .unwrap_or(Amount::from(BigDecimal::from_f64(-1.).unwrap()))
         ));
 
-        total_weight += &ingredient.weight.clone().unwrap_or_default();
+        total_weight += &ingredient.weight.clone().unwrap_or_default().0;
     }
 
     // Sort stores alphabetically for consistent display
@@ -684,9 +684,9 @@ fn format_event_meal_ingredient(
     html! {
         tr {
             td { (event_meal_ingredient.ingredient) }
-            (format(event_meal_ingredient.weight.to_f64().unwrap_or_default() / portions * 1000., "g"))
-            (format(event_meal_ingredient.energy.to_f64().unwrap_or_default() / portions / 100. , "kj"))
-            (format(event_meal_ingredient.price.to_f64().unwrap_or_default() / portions, "€"))
+            (format(event_meal_ingredient.weight.to_f64() / portions * 1000., "g"))
+            (format(event_meal_ingredient.energy.to_f64() / portions / 100. , "kj"))
+            (format(event_meal_ingredient.price.to_f64() / portions, "€"))
         }
     }
 }
@@ -710,7 +710,7 @@ async fn update_event(
     if current.group_id != event_data.group_id {
         move_group::assert_can_move_to(&ctx, event_data.group_id)?;
     }
-    let budget = event_data.budget.and_then(bigdecimal::BigDecimal::from_f64);
+    let budget = event_data.budget.and_then(Money::from_f64);
 
     let event = Event {
         id: event_id.0,
@@ -919,14 +919,11 @@ fn meal_group_header_row(start_time: time::OffsetDateTime, group: &[Meal]) -> Ma
     // Energy summed in kj (energy_per_serving × servings), shown in MJ.
     let total_energy_mj: f64 = group
         .iter()
-        .map(|m| m.energy.to_f64().unwrap_or_default() * m.servings as f64)
+        .map(|m| m.energy.to_f64() * m.servings as f64)
         .sum::<f64>()
         / 1000.;
     // `weight` from the query is already total meal weight in kg.
-    let total_weight_kg: f64 = group
-        .iter()
-        .map(|m| m.weight.to_f64().unwrap_or_default())
-        .sum();
+    let total_weight_kg: f64 = group.iter().map(|m| m.weight.to_f64()).sum();
 
     // Group end = latest end among its meals. Show only the time-of-day when it
     // lands on the start's calendar day, otherwise the full end date+time.
@@ -986,8 +983,8 @@ fn format_event_meal(event_id: EventId, event_meal: &Meal) -> Markup {
                 }
             }
             td data-label="Servings" { (event_meal.servings) }
-            (format("Energy", event_meal.energy.to_f64().unwrap_or_default(), "kj"))
-            (format("Weight", event_meal.weight.to_f64().unwrap_or_default() / event_meal.servings as f64 * 1000., "g"))
+            (format("Energy", event_meal.energy.to_f64(), "kj"))
+            (format("Weight", event_meal.weight.to_f64() / event_meal.servings as f64 * 1000., "g"))
             td data-label="Price" id=(format!("meal-price-{}", event_meal.meal_id)) { "…" }
             td class="no-label" {
                 div class="flex flex-row flex-nowrap gap-2 justify-end items-center" {

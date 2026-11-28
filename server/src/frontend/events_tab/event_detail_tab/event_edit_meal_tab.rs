@@ -9,10 +9,11 @@ use axum::{
 };
 use bigdecimal::BigDecimal;
 use foodlib_new::auth_context::AuthCtx;
+use foodlib_new::types::ids::{EventId, MealId, PlaceId, RecipeId};
 use maud::{html, Markup};
 use serde::Deserialize;
 use time::{macros::format_description, OffsetDateTime};
-use foodlib_new::types::ids::{EventId, MealId, PlaceId, RecipeId};
+use foodlib_new::types::decimal::Amount;
 
 pub(crate) fn event_edit_meal_router() -> axum::Router<MyAppState> {
     axum::Router::new()
@@ -21,14 +22,13 @@ pub(crate) fn event_edit_meal_router() -> axum::Router<MyAppState> {
         .route("/{event_id}/{meal_id}", delete(delete_meal))
         .route("/duplicate/{event_id}/{meal_id}", post(duplicate_meal))
         .route("/{meal_id}/price", get(meal_price_cell))
-        .route("/{meal_id}/price_per_serving", get(meal_price_per_serving_cell))
+        .route(
+            "/{meal_id}/price_per_serving",
+            get(meal_price_per_serving_cell),
+        )
 }
 
-async fn meal_price_cell(
-    foodlib: FoodLib,
-    ctx: AuthCtx,
-    Path(meal_id): Path<MealId>,
-) -> MResponse {
+async fn meal_price_cell(foodlib: FoodLib, ctx: AuthCtx, Path(meal_id): Path<MealId>) -> MResponse {
     ctx.assert_can_edit_meal(meal_id).await?;
     let price = foodlib.meals().get_meal_price(meal_id).await?;
     Ok(html! { (price.round(2).to_string()) "€" })
@@ -118,7 +118,7 @@ pub async fn update_meal(
                 place_id,
                 start_time,
                 end_time,
-                meal.energy,
+                Amount::from(meal.energy.clone()),
                 meal.servings,
                 meal.comment,
             )
@@ -132,7 +132,7 @@ pub async fn update_meal(
                 place_id,
                 start_time,
                 end_time,
-                meal.energy,
+                Amount::from(meal.energy.clone()),
                 meal.servings,
                 meal.comment,
             )

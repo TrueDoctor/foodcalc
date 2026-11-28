@@ -125,9 +125,12 @@ impl RecipeOps {
     pub async fn delete(&self, id: RecipeId) -> Result<()> {
         let mut tx = self.pool.begin().await?;
 
-        sqlx::query!(r#"DELETE FROM recipe_ingredients WHERE recipe_id = $1"#, id.get())
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query!(
+            r#"DELETE FROM recipe_ingredients WHERE recipe_id = $1"#,
+            id.get()
+        )
+        .execute(&mut *tx)
+        .await?;
 
         sqlx::query!(r#"DELETE FROM steps WHERE recipe_id = $1"#, id.get())
             .execute(&mut *tx)
@@ -598,9 +601,12 @@ impl RecipeOps {
         .execute(&mut *tx)
         .await?;
 
-        sqlx::query!("DELETE FROM meta_recipes WHERE parent_id = $1", recipe_id.get())
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query!(
+            "DELETE FROM meta_recipes WHERE parent_id = $1",
+            recipe_id.get()
+        )
+        .execute(&mut *tx)
+        .await?;
 
         // Insert new ingredients
         for ingredient in regular_ingredients {

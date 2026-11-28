@@ -133,8 +133,8 @@ impl UserOps {
            "#,
             id.get()
         )
-            .execute(&mut *tx)
-            .await?;
+        .execute(&mut *tx)
+        .await?;
 
         if let Some(group_id) = personal_group_id {
             sqlx::query!(r#"DELETE FROM groups WHERE id = $1"#, group_id)
@@ -265,7 +265,8 @@ impl UserOps {
     }
 
     pub async fn add_user_to_group(&self, user_id: UserId, group_id: GroupId) -> Result<()> {
-        sqlx::query!(r#"
+        sqlx::query!(
+            r#"
             INSERT INTO user_groups (user_id, group_id)
             VALUES ($1, $2)
             ON CONFLICT DO NOTHING
@@ -281,7 +282,8 @@ impl UserOps {
 
     /// Removes a user from a group.
     pub async fn remove_user_from_group(&self, user_id: UserId, group_id: GroupId) -> Result<()> {
-        sqlx::query!(r#"
+        sqlx::query!(
+            r#"
             DELETE FROM user_groups
             WHERE user_id = $1 AND group_id = $2
             "#,
@@ -348,7 +350,9 @@ impl UserOps {
     }
 
     pub async fn get_all_groups(&self) -> Result<Vec<Group>> {
-        let rows = sqlx::query_as!(Group, r#"
+        let rows = sqlx::query_as!(
+            Group,
+            r#"
             SELECT id as "id: GroupId", name, is_personal
             FROM groups
             ORDER BY is_personal DESC, name
@@ -364,22 +368,25 @@ impl UserOps {
         // Transactional: remove all memberships first, then delete the group itself.
         let mut tx = self.pool.begin().await?;
 
-        sqlx::query!(r#"
+        sqlx::query!(
+            r#"
             DELETE FROM user_groups
                WHERE group_id = $1
            "#,
             id.get()
         )
-            .execute(&mut *tx)
-            .await?;
+        .execute(&mut *tx)
+        .await?;
 
-        sqlx::query!(r#"
+        sqlx::query!(
+            r#"
             DELETE FROM groups
             WHERE id = $1
-            "#, id.get())
-
-            .execute(&mut *tx)
-            .await?;
+            "#,
+            id.get()
+        )
+        .execute(&mut *tx)
+        .await?;
 
         tx.commit().await?;
         Ok(())

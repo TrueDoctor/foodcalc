@@ -1,11 +1,11 @@
 use crate::FoodLib;
 use axum::extract::{Form, Path};
-use bigdecimal::FromPrimitive;
 use foodlib_new::auth_context::AuthCtx;
 use foodlib_new::user::User;
 use maud::{html, Markup};
 use serde::Deserialize;
 use foodlib_new::types::ids::{EventId, GroupId};
+use foodlib_new::types::decimal::Money;
 
 mod event_detail_tab;
 
@@ -49,7 +49,7 @@ pub async fn add(
         id: EventId::invalid(),
         name: form.name,
         comment: form.comment.filter(|s| !s.is_empty()),
-        budget: form.budget.and_then(bigdecimal::BigDecimal::from_f64),
+        budget: form.budget.and_then(Money::from_f64),
         group_id: group.id,
     };
     foodlib.events().create(event).await?;

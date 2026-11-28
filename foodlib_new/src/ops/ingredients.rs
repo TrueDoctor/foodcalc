@@ -3,12 +3,7 @@
 use crate::types::ids::{
     GroupId, IngredientId, IngredientSourceId, PropertyId, RecipeId, StoreId, UnitId, UserId,
 };
-use crate::{
-    entities::ingredient::*,
-    entities::recipe::{Recipe},
-    error::Result,
-    Error,
-};
+use crate::{entities::ingredient::*, entities::recipe::Recipe, error::Result, Error};
 use sqlx::PgPool;
 use std::sync::Arc;
 
@@ -32,7 +27,7 @@ impl IngredientOps {
             RETURNING ingredient_id as "id: IngredientId", name, energy, comment, group_id as "group_id: GroupId"
             "#,
             ingredient.name,
-            ingredient.energy,
+            ingredient.energy.0,
             ingredient.comment,
             ingredient.group_id.get(),
         )
@@ -117,7 +112,7 @@ impl IngredientOps {
             RETURNING ingredient_id as "id: IngredientId", name, energy, comment, group_id as "group_id: GroupId"
             "#,
             ingredient.name,
-            ingredient.energy,
+            ingredient.energy.0,
             ingredient.comment,
             ingredient.id.get(),
         )
@@ -173,8 +168,8 @@ impl IngredientOps {
 
         // Finally delete the ingredient
         sqlx::query!(r#"DELETE FROM ingredients WHERE ingredient_id = $1"#, id.get())
-            .execute(&mut *tx)
-            .await?;
+        .execute(&mut *tx)
+        .await?;
 
         tx.commit().await?;
         Ok(())
@@ -281,9 +276,9 @@ impl IngredientOps {
             "#,
             source.ingredient_id.get(),
             source.store_id.get(),
-            source.package_size,
+            source.package_size.0,
             source.unit_id.get(),
-            source.price,
+            source.price.0,
             source.url,
             source.comment,
         )
@@ -317,9 +312,9 @@ impl IngredientOps {
                 comment
             "#,
             source.store_id.get(),
-            source.package_size,
+            source.package_size.0,
             source.unit_id.get(),
-            source.price,
+            source.price.0,
             source.url,
             source.comment,
             source.id.get()
@@ -388,7 +383,7 @@ impl IngredientOps {
             "#,
             weight.ingredient_id.get(),
             weight.unit_id.get(),
-            weight.weight,
+            weight.weight.0,
         )
         .fetch_one(&*self.pool)
         .await?;
@@ -405,7 +400,7 @@ impl IngredientOps {
             WHERE ingredient_id = $2 AND unit_id = $3
             RETURNING ingredient_id as "ingredient_id: IngredientId", unit_id as "unit_id: UnitId", weight
             "#,
-            weight.weight,
+            weight.weight.0,
             weight.ingredient_id.get(),
             weight.unit_id.get(),
         )

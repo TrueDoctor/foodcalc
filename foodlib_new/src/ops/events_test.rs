@@ -5,11 +5,11 @@ use crate::types::ids::{
     EventId, GroupId, IngredientId, IngredientSourceId, ShoppingTourId, StoreId,
 };
 
+use crate::types::decimal::{Money};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 use std::str::FromStr;
 use std::sync::Arc;
-use bigdecimal::BigDecimal;
 use time::macros::datetime;
 
 #[sqlx::test(fixtures("minimal", "complex_events"))]
@@ -81,7 +81,7 @@ async fn test_shopping_list_with_source_overrides(pool: PgPool) {
 
     assert_eq!(
         *tomatoes.price.as_ref().unwrap(),
-        BigDecimal::from_str("1.99").unwrap() * &tomatoes.weight
+        &Money::from_str("1.99").unwrap() * &tomatoes.weight
     );
 }
 
@@ -197,7 +197,7 @@ async fn test_event_crud_operations(pool: PgPool) {
             id: EventId::invalid(),
             name: "Test Event".to_string(),
             comment: Some("Test Comment".to_string()),
-            budget: Some(BigDecimal::from(500)),
+            budget: Some(Money::from(500)),
             group_id: GroupId(1),
         })
         .await

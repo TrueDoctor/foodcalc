@@ -1,6 +1,6 @@
-use bigdecimal::BigDecimal;
 use crate::types::ids::{EventId, IngredientId, MealId, PlaceId, RecipeId};
 
+use crate::types::decimal::{Amount, Money};
 use serde::{Deserialize, Serialize};
 use time::{macros::time, OffsetDateTime};
 
@@ -14,8 +14,8 @@ pub struct Meal {
     pub place: String,
     pub start_time: OffsetDateTime,
     pub end_time: OffsetDateTime,
-    pub weight: BigDecimal,
-    pub energy: BigDecimal,
+    pub weight: Amount,
+    pub energy: Amount,
     pub servings: i32,
     pub comment: Option<String>,
     /// Whether the meal's recipe has been marked "weighed in" (amounts verified
@@ -29,9 +29,9 @@ pub struct MealIngredient {
     pub recipe_id: RecipeId,
     pub ingredient_id: IngredientId,
     pub ingredient: String,
-    pub weight: BigDecimal,
-    pub energy: BigDecimal,
-    pub price: BigDecimal,
+    pub weight: Amount,
+    pub energy: Amount,
+    pub price: Money,
     pub servings: i32,
     pub meal_id: MealId,
     pub subrecipe_hierarchy: Option<String>,
@@ -52,7 +52,7 @@ impl Default for Meal {
             start_time,
             end_time: start_time,
             weight: Default::default(),
-            energy: BigDecimal::from(2400),
+            energy: Amount::from(2400),
             servings: 1,
             weighed_in: false,
         }

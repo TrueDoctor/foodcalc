@@ -1,7 +1,7 @@
 use crate::entities::recipe::*;
 use crate::ops::recipes::*;
-use bigdecimal::BigDecimal;
 use crate::types::ids::{GroupId, IngredientId, RecipeId, RecipeStepId, UnitId};
+use bigdecimal::BigDecimal;
 use core::time;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -268,24 +268,28 @@ async fn test_update_recipe_entries(pool: PgPool) {
         },
         RecipeIngredient {
             recipe_id: RecipeId(1),
-            ingredient_id: IngredientId(4),  // Olive Oil
-            amount: BigDecimal::from(30),  // 30mL
-            unit_id: UnitId(3),              // milliliters
+            ingredient_id: IngredientId(4), // Olive Oil
+            amount: BigDecimal::from(30),   // 30mL
+            unit_id: UnitId(3),             // milliliters
             name: None,
         },
     ];
 
     let meta_ingredients = vec![RecipeMetaIngredient {
         parent_id: RecipeId(1),
-        child_id: RecipeId(3),                       // Tomato Sauce
+        child_id: RecipeId(3),                        // Tomato Sauce
         weight: BigDecimal::from_str("0.4").unwrap(), // 400g
         name: None,
     }];
 
     // Update recipe entries
-    ops.update_recipe_entries(RecipeId(1), regular_ingredients.clone(), meta_ingredients.clone())
-        .await
-        .expect("Failed to update recipe entries");
+    ops.update_recipe_entries(
+        RecipeId(1),
+        regular_ingredients.clone(),
+        meta_ingredients.clone(),
+    )
+    .await
+    .expect("Failed to update recipe entries");
 
     // Verify regular ingredients
     let ingredients = ops

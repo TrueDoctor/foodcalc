@@ -1,8 +1,5 @@
 use crate::types::ids::{GroupId, IngredientId, InventoryId};
-use crate::{
-    entities::inventory::*,
-    error::Result,
-};
+use crate::{entities::inventory::*, error::Result};
 use sqlx::PgPool;
 use std::sync::Arc;
 
@@ -111,7 +108,7 @@ impl InventoryOps {
             "#,
             item.inventory_id.get(),
             item.ingredient_id.get(),
-            item.amount
+            item.amount.0
         )
         .fetch_one(&*self.pool)
         .await?;
@@ -128,7 +125,7 @@ impl InventoryOps {
             WHERE inventory_id = $2 AND ingredient_id = $3
             RETURNING inventory_id as "inventory_id: InventoryId", ingredient_id as "ingredient_id: IngredientId", amount
             "#,
-            item.amount,
+            item.amount.0,
             item.inventory_id.get(),
             item.ingredient_id.get()
         )

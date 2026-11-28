@@ -1,8 +1,9 @@
 // meals_test.rs
 
+use crate::types::decimal::Amount;
+use crate::types::ids::{EventId, IngredientId, MealId, PlaceId, RecipeId};
 use crate::{entities::meal::*, error::Error, ops::meals::MealOps};
 use bigdecimal::BigDecimal;
-use crate::types::ids::{EventId, IngredientId, MealId, PlaceId, RecipeId};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -55,7 +56,7 @@ async fn test_update_meal(pool: PgPool) {
         PlaceId(1),
         start_time,
         end_time,
-        BigDecimal::from(1800),
+        Amount::from(1800),
         6,
         Some("Updated meal".to_string()),
     )
@@ -84,7 +85,7 @@ async fn test_add_meal(pool: PgPool) {
         PlaceId(1),
         start_time,
         end_time,
-        BigDecimal::from(1500),
+        Amount::from(1500),
         8,
         Some("New meal".to_string()),
     )
@@ -161,7 +162,7 @@ async fn test_update_event_meals(pool: PgPool) {
         start_time,
         end_time,
         weight: Default::default(),
-        energy: BigDecimal::from(3400),
+        energy: Amount::from(3400),
         servings: 4,
         comment: Some("Updated meal".to_string()),
         weighed_in: false,
