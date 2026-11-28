@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 /// Water (`ingredient_id = 4` in production). Comes from the tap, so it never
 /// needs a shopping tour.
-pub const WATER_INGREDIENT_ID: i32 = 4;
+pub const WATER_INGREDIENT_ID: IngredientId = IngredientId(4);
 
 #[derive(Clone)]
 pub struct IngredientOps {

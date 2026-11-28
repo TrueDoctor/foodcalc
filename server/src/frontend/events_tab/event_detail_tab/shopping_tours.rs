@@ -13,7 +13,7 @@ use maud::{html, Markup};
 use num::{ToPrimitive, Zero};
 use serde::Deserialize;
 use time::{macros::format_description, OffsetDateTime};
-
+use foodlib_new::types::ids::{EventId, IngredientId, InventoryId, ShoppingTourId, StoreId};
 use crate::{
     frontend::{events_tab::event_detail_tab, IResponse, MResponse},
     FoodLib, MyAppState,
@@ -38,22 +38,22 @@ pub(crate) fn shopping_tour_router() -> axum::Router<MyAppState> {
 
 #[derive(Deserialize)]
 struct TourForm {
-    event_id: i32,
-    tour_id: Option<i32>,
-    store_id: i32,
+    event_id: EventId,
+    tour_id: Option<ShoppingTourId>,
+    store_id: StoreId,
     date: String,
 }
 
 #[derive(Deserialize)]
 struct ToggleForm {
     checked: bool,
-    tour_id: i32,
+    tour_id: ShoppingTourId,
 }
 
 async fn add_shopping_tour(
     State(state): State<MyAppState>,
     ctx: AuthCtx,
-    Path(event_id): Path<i32>,
+    Path(event_id): Path<EventId>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
     shopping_tour_form(&state, event_id, None).await
@@ -62,7 +62,7 @@ async fn add_shopping_tour(
 async fn edit_shopping_tour(
     State(state): State<MyAppState>,
     ctx: AuthCtx,
-    Path((event_id, tour_id)): Path<(i32, i32)>,
+    Path((event_id, tour_id)): Path<(EventId, ShoppingTourId)>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
     ctx.assert_can_edit_shopping_tour(tour_id).await?;
@@ -71,14 +71,14 @@ async fn edit_shopping_tour(
 }
 #[derive(Deserialize)]
 struct InlineTourForm {
-    store_id: i32,
+    store_id: StoreId,
     date: String,
 }
 
 async fn create_inline(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Path(event_id): Path<i32>,
+    Path(event_id): Path<EventId>,
     Form(form): Form<InlineTourForm>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
@@ -115,7 +115,7 @@ pub(crate) fn parse_datetime_local(s: &str) -> Result<OffsetDateTime> {
 async fn delete_shopping_tour(
     state: State<MyAppState>,
     ctx: AuthCtx,
-    Path(tour_id): Path<i32>,
+    Path(tour_id): Path<ShoppingTourId>,
 ) -> MResponse {
     ctx.assert_can_edit_shopping_tour(tour_id).await?;
     state.events().delete_shopping_tour(tour_id).await?;
@@ -126,7 +126,7 @@ async fn delete_shopping_tour(
 /// shows its inventories and shopping list.
 async fn shopping_tour_form(
     state: &MyAppState,
-    event_id: i32,
+    event_id: EventId,
     tour: Option<ShoppingTour>,
 ) -> MResponse {
     let stores = state.stores().list().await?;
@@ -282,7 +282,7 @@ async fn shopping_tour_form(
 }
 
 async fn inventory_items(
-    tour_id: Option<i32>,
+    tour_id: Option<ShoppingTourId>,
     event_inventories: &Vec<foodlib_new::event::EventInventory>,
     lib: &foodlib_new::FoodLib,
 ) -> Vec<InventoryItemWithName> {
@@ -372,7 +372,7 @@ fn get_inventory_amount(
 }
 
 fn get_inventory_amount_by_id(
-    ingredient_id: i32,
+    ingredient_id: IngredientId,
     inventory: &[InventoryItemWithName],
 ) -> BigDecimal {
     inventory
@@ -397,7 +397,7 @@ fn get_inventory_status(item: &ShoppingListItem, inventory: &[InventoryItemWithN
 async fn export_plain(
     State(state): State<MyAppState>,
     ctx: AuthCtx,
-    Path(tour_id): Path<i32>,
+    Path(tour_id): Path<ShoppingTourId>,
 ) -> IResponse {
     ctx.assert_can_edit_shopping_tour(tour_id).await?;
     // Single query: tour shopping list + per-recipe usage breakdown.
@@ -479,7 +479,7 @@ fn format_recipe_usage(usages: &[(String, BigDecimal)]) -> String {
 async fn export_metro(
     State(state): State<MyAppState>,
     ctx: AuthCtx,
-    Path(tour_id): Path<i32>,
+    Path(tour_id): Path<ShoppingTourId>,
 ) -> IResponse {
     ctx.assert_can_edit_shopping_tour(tour_id).await?;
     // Single query: tour shopping list + per-recipe usage breakdown.
@@ -587,7 +587,7 @@ fn calculate_subtraction(available: &BigDecimal, remaining: &BigDecimal) -> BigD
 async fn toggle_inventory(
     State(state): State<MyAppState>,
     ctx: AuthCtx,
-    Path((event_id, inventory_id)): Path<(i32, i32)>,
+    Path((event_id, inventory_id)): Path<(EventId, InventoryId)>,
     Form(form): Form<ToggleForm>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
@@ -603,7 +603,7 @@ async fn toggle_inventory(
     edit_shopping_tour(State(state), ctx, Path((event_id, form.tour_id))).await
 }
 
-async fn update_inventory(foodlib: FoodLib, ctx: AuthCtx, Path(tour_id): Path<i32>) -> MResponse {
+async fn update_inventory(foodlib: FoodLib, ctx: AuthCtx, Path(tour_id): Path<ShoppingTourId>) -> MResponse {
     ctx.assert_can_edit_shopping_tour(tour_id).await?;
     let changes = calculate_inventory_changes(&foodlib.0, tour_id).await?;
     let tour = foodlib.events().get_shopping_tour(tour_id).await?;
@@ -626,8 +626,8 @@ async fn update_inventory(foodlib: FoodLib, ctx: AuthCtx, Path(tour_id): Path<i3
 /// Calculate inventory changes showing what will be deducted from each inventory
 async fn calculate_inventory_changes(
     lib: &foodlib_new::FoodLib,
-    tour_id: i32,
-) -> Result<Vec<(String, i32, String, i32, BigDecimal, BigDecimal, BigDecimal)>> {
+    tour_id: ShoppingTourId,
+) -> Result<Vec<(String, InventoryId, String, IngredientId, BigDecimal, BigDecimal, BigDecimal)>> {
     let tour = lib.events().get_shopping_tour(tour_id).await?;
     let inventory_ops = lib.inventories();
 
@@ -682,7 +682,7 @@ async fn calculate_inventory_changes(
 async fn confirm_update(
     State(state): State<MyAppState>,
     ctx: AuthCtx,
-    Path(tour_id): Path<i32>,
+    Path(tour_id): Path<ShoppingTourId>,
 ) -> Result<Markup> {
     ctx.assert_can_edit_shopping_tour(tour_id).await?;
     let lib = &state.db;

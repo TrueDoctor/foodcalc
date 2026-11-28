@@ -51,6 +51,11 @@ macro_rules! make_id {
             pub const fn is_valid(&self) -> bool {
                 self.0 > 0
             }
+            /// Check if the ID is unset (i.e., equal to 0).
+            #[inline]
+            pub const fn is_unset(&self) -> bool {
+                self.0 == 0
+            }
 
             /// Placeholder ID for a row that will be inserted by the DB
             /// (auto-increment replaces it). Never store or send this value.
@@ -77,6 +82,15 @@ macro_rules! make_id {
         impl fmt::Display for $name {
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 write!(f, "{}", self.0)
+            }
+        }
+
+        /// Parses the raw number, e.g. from a form value.
+        impl std::str::FromStr for $name {
+            type Err = <$inner as std::str::FromStr>::Err;
+
+            fn from_str(s: &str) -> Result<Self, Self::Err> {
+                s.parse().map(Self)
             }
         }
     };
