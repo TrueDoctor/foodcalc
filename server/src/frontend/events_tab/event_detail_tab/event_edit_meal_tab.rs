@@ -9,6 +9,7 @@ use axum::{
 };
 use bigdecimal::BigDecimal;
 use foodlib_new::auth_context::AuthCtx;
+use foodlib_new::types::decimal::Amount;
 use maud::{html, Markup};
 use serde::Deserialize;
 use time::{macros::format_description, OffsetDateTime};
@@ -117,7 +118,7 @@ pub async fn update_meal(
                 place_id,
                 start_time,
                 end_time,
-                meal.energy,
+                Amount::from(meal.energy.clone()),
                 meal.servings,
                 meal.comment,
             )
@@ -131,7 +132,7 @@ pub async fn update_meal(
                 place_id,
                 start_time,
                 end_time,
-                meal.energy,
+                Amount::from(meal.energy.clone()),
                 meal.servings,
                 meal.comment,
             )

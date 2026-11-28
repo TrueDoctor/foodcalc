@@ -12,6 +12,7 @@ pub mod error;
 pub mod ops;
 #[cfg(feature = "typst")]
 pub mod typst;
+pub mod types;
 
 #[derive(Clone)]
 pub struct FoodLib {

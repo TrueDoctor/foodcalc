@@ -1,4 +1,4 @@
-use bigdecimal::BigDecimal;
+use crate::types::decimal::{Amount};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -12,14 +12,14 @@ pub struct Inventory {
 pub struct InventoryItem {
     pub inventory_id: i32,
     pub ingredient_id: i32,
-    pub amount: BigDecimal,
+    pub amount: Amount,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, PartialEq)]
 pub struct InventoryItemWithName {
     pub inventory_id: i32,
     pub ingredient_id: i32,
-    pub amount: bigdecimal::BigDecimal,
+    pub amount: Amount,
     pub name: String,
 }
 

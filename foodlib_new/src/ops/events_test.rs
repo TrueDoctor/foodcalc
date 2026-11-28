@@ -1,7 +1,8 @@
 use crate::entities::event::*;
 use crate::error::Error;
 use crate::ops::events::EventOps;
-use bigdecimal::BigDecimal;
+
+use crate::types::decimal::{Money};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 use std::str::FromStr;
@@ -77,7 +78,7 @@ async fn test_shopping_list_with_source_overrides(pool: PgPool) {
 
     assert_eq!(
         *tomatoes.price.as_ref().unwrap(),
-        BigDecimal::from_str("1.99").unwrap() * &tomatoes.weight
+        &Money::from_str("1.99").unwrap() * &tomatoes.weight
     );
 }
 
@@ -187,7 +188,7 @@ async fn test_event_crud_operations(pool: PgPool) {
             id: -1,
             name: "Test Event".to_string(),
             comment: Some("Test Comment".to_string()),
-            budget: Some(BigDecimal::from(500)),
+            budget: Some(Money::from(500)),
             group_id: 1,
         })
         .await

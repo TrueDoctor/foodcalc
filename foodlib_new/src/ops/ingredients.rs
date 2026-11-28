@@ -1,6 +1,6 @@
 // foodlib_new/src/ops/ingredients.rs
 
-use crate::{entities::ingredient::*, error::Result, recipe::Recipe, Error};
+use crate::{entities::ingredient::*, error::Result, recipe::Recipe,  Error};
 use sqlx::PgPool;
 use std::sync::Arc;
 
@@ -24,7 +24,7 @@ impl IngredientOps {
             RETURNING ingredient_id as "id", name, energy, comment, group_id
             "#,
             ingredient.name,
-            ingredient.energy,
+            ingredient.energy.0,
             ingredient.comment,
             ingredient.group_id,
         )
@@ -38,13 +38,13 @@ impl IngredientOps {
         let row = sqlx::query_as!(
             Ingredient,
             r#"
-            SELECT 
-                ingredient_id as "id", 
-                name, 
-                energy, 
+            SELECT
+                ingredient_id as "id",
+                name,
+                energy,
                 group_id,
-                comment 
-            FROM ingredients 
+                comment
+            FROM ingredients
             WHERE ingredient_id = $1
             "#,
             id
@@ -59,13 +59,13 @@ impl IngredientOps {
         sqlx::query_as!(
             Ingredient,
             r#"
-            SELECT 
-                ingredient_id as "id", 
-                name, 
-                energy, 
+            SELECT
+                ingredient_id as "id",
+                name,
+                energy,
                 group_id,
-                comment 
-            FROM ingredients 
+                comment
+            FROM ingredients
             WHERE name = $1
             "#,
             name
@@ -109,7 +109,7 @@ impl IngredientOps {
             RETURNING ingredient_id as "id", name, energy, comment, group_id
             "#,
             ingredient.name,
-            ingredient.energy,
+            ingredient.energy.0,
             ingredient.comment,
             ingredient.id,
         )
@@ -165,8 +165,8 @@ impl IngredientOps {
 
         // Finally delete the ingredient
         sqlx::query!(r#"DELETE FROM ingredients WHERE ingredient_id = $1"#, id)
-            .execute(&mut *tx)
-            .await?;
+        .execute(&mut *tx)
+        .await?;
 
         tx.commit().await?;
         Ok(())
@@ -218,13 +218,13 @@ impl IngredientOps {
         let rows = sqlx::query_as!(
             Ingredient,
             r#"
-            SELECT 
-                ingredient_id as "id", 
-                name, 
-                energy, 
+            SELECT
+                ingredient_id as "id",
+                name,
+                energy,
                 group_id,
-                comment 
-            FROM ingredients 
+                comment
+            FROM ingredients
             ORDER BY ingredient_id
             "#,
         )
@@ -238,14 +238,14 @@ impl IngredientOps {
         let rows = sqlx::query_as!(
             IngredientWithSource,
             r#"
-            SELECT 
-                ingredient_id as "id", 
-                name, 
-                energy, 
+            SELECT
+                ingredient_id as "id",
+                name,
+                energy,
                 group_id,
                 comment,
-                exists (select * from ingredient_sources as iss where iss.ingredient_id = ingredients.ingredient_id) as "has_sources!" 
-            FROM ingredients 
+                exists (select * from ingredient_sources as iss where iss.ingredient_id = ingredients.ingredient_id) as "has_sources!"
+            FROM ingredients
             ORDER BY ingredient_id
             "#,
         )
@@ -264,7 +264,7 @@ impl IngredientOps {
                 ingredient_id, store_id, package_size, unit_id, price, url, comment
             )
             VALUES ($1, $2, $3, $4, $5, $6, $7)
-            RETURNING 
+            RETURNING
                 ingredient_source_id as "id",
                 ingredient_id,
                 store_id,
@@ -276,9 +276,9 @@ impl IngredientOps {
             "#,
             source.ingredient_id,
             source.store_id,
-            source.package_size,
+            source.package_size.0,
             source.unit_id,
-            source.price,
+            source.price.0,
             source.url,
             source.comment,
         )
@@ -293,7 +293,7 @@ impl IngredientOps {
             IngredientSource,
             r#"
             UPDATE ingredient_sources
-            SET 
+            SET
                 store_id = $1,
                 package_size = $2,
                 unit_id = $3,
@@ -301,7 +301,7 @@ impl IngredientOps {
                 url = $5,
                 comment = $6
             WHERE ingredient_source_id = $7
-            RETURNING 
+            RETURNING
                 ingredient_source_id as "id",
                 ingredient_id,
                 store_id,
@@ -312,9 +312,9 @@ impl IngredientOps {
                 comment
             "#,
             source.store_id,
-            source.package_size,
+            source.package_size.0,
             source.unit_id,
-            source.price,
+            source.price.0,
             source.url,
             source.comment,
             source.id
@@ -352,7 +352,7 @@ impl IngredientOps {
         let rows = sqlx::query_as!(
             IngredientSource,
             r#"
-            SELECT 
+            SELECT
                 ingredient_source_id as "id",
                 ingredient_id,
                 store_id,
@@ -383,7 +383,7 @@ impl IngredientOps {
             "#,
             weight.ingredient_id,
             weight.unit_id,
-            weight.weight,
+            weight.weight.0,
         )
         .fetch_one(&*self.pool)
         .await?;
@@ -400,7 +400,7 @@ impl IngredientOps {
             WHERE ingredient_id = $2 AND unit_id = $3
             RETURNING ingredient_id, unit_id, weight
             "#,
-            weight.weight,
+            weight.weight.0,
             weight.ingredient_id,
             weight.unit_id,
         )
@@ -459,7 +459,7 @@ impl IngredientOps {
     pub async fn delete_property(&self, ingredient_id: i32, property_id: i32) -> Result<()> {
         sqlx::query!(
             r#"
-            DELETE FROM ingredient_properties 
+            DELETE FROM ingredient_properties
             WHERE ingredient_id = $1 AND property_id = $2
             "#,
             ingredient_id,
@@ -494,7 +494,7 @@ impl IngredientOps {
             r#"
             INSERT INTO metro_categories (ingredient_source_id, category)
             VALUES ($1, $2)
-            ON CONFLICT (ingredient_source_id) DO UPDATE 
+            ON CONFLICT (ingredient_source_id) DO UPDATE
             SET category = $2
             RETURNING ingredient_source_id, category
             "#,

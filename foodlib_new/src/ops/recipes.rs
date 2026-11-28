@@ -124,9 +124,12 @@ impl RecipeOps {
     pub async fn delete(&self, id: i32) -> Result<()> {
         let mut tx = self.pool.begin().await?;
 
-        sqlx::query!(r#"DELETE FROM recipe_ingredients WHERE recipe_id = $1"#, id)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query!(
+            r#"DELETE FROM recipe_ingredients WHERE recipe_id = $1"#,
+            id
+        )
+        .execute(&mut *tx)
+        .await?;
 
         sqlx::query!(r#"DELETE FROM steps WHERE recipe_id = $1"#, id)
             .execute(&mut *tx)
@@ -218,7 +221,7 @@ impl RecipeOps {
     ) -> Result<RecipeIngredient> {
         let result = sqlx::query!(
             r#"
-            UPDATE recipe_ingredients 
+            UPDATE recipe_ingredients
             SET amount = $3, unit_id = $4
             WHERE recipe_id = $1 AND ingredient_id = $2
             "#,
@@ -246,7 +249,7 @@ impl RecipeOps {
     pub async fn delete_ingredient(&self, recipe_id: i32, ingredient_id: i32) -> Result<()> {
         let result = sqlx::query!(
             r#"
-            DELETE FROM recipe_ingredients 
+            DELETE FROM recipe_ingredients
             WHERE recipe_id = $1 AND ingredient_id = $2
             "#,
             recipe_id,
@@ -287,11 +290,11 @@ impl RecipeOps {
         let record = sqlx::query_as!(
             RecipeStep,
             r#"
-            INSERT INTO steps (recipe_id, step_order, step_name, step_description, 
+            INSERT INTO steps (recipe_id, step_order, step_name, step_description,
                              fixed_duration, duration_per_kg)
             VALUES ($1, $2, $3, $4, $5, $6)
-            RETURNING 
-                step_id as id, recipe_id, step_order as "order", 
+            RETURNING
+                step_id as id, recipe_id, step_order as "order",
                 step_name as name, step_description as description,
                 fixed_duration, duration_per_kg
             "#,
@@ -312,12 +315,12 @@ impl RecipeOps {
         let record = sqlx::query_as!(
             RecipeStep,
             r#"
-            UPDATE steps 
+            UPDATE steps
             SET step_order = $2, step_name = $3, step_description = $4,
                 fixed_duration = $5,
                 duration_per_kg = $6
             WHERE step_id = $1
-            RETURNING 
+            RETURNING
                 step_id as id, recipe_id, step_order as "order",
                 step_name as name, step_description as description,
                 fixed_duration, duration_per_kg
@@ -342,7 +345,7 @@ impl RecipeOps {
     pub async fn delete_step(&self, recipe_id: i32, step_id: i32) -> Result<()> {
         let result = sqlx::query!(
             r#"
-            DELETE FROM steps 
+            DELETE FROM steps
             WHERE recipe_id = $1 AND step_id = $2
             "#,
             recipe_id,
@@ -365,7 +368,7 @@ impl RecipeOps {
         let records = sqlx::query_as!(
             RecipeStep,
             r#"
-            SELECT 
+            SELECT
                 step_id as id, recipe_id, step_order as "order",
                 step_name as name, step_description as description,
                 fixed_duration, duration_per_kg
@@ -404,7 +407,7 @@ impl RecipeOps {
         let records = sqlx::query_as!(
             RecipeMetaIngredient,
             r#"
-            SELECT 
+            SELECT
                 parent_id,
                 child_id,
                 name,
@@ -443,7 +446,7 @@ impl RecipeOps {
     ) -> Result<RecipeMetaIngredient> {
         let result = sqlx::query!(
             r#"
-            UPDATE meta_recipes 
+            UPDATE meta_recipes
             SET weight = $3
             WHERE parent_id = $1 AND child_id = $2
             "#,
@@ -467,7 +470,7 @@ impl RecipeOps {
     pub async fn delete_meta_ingredient(&self, parent_id: i32, child_id: i32) -> Result<()> {
         let result = sqlx::query!(
             r#"
-            DELETE FROM meta_recipes 
+            DELETE FROM meta_recipes
             WHERE parent_id = $1 AND child_id = $2
             "#,
             parent_id,
@@ -491,7 +494,7 @@ impl RecipeOps {
         let records = sqlx::query_as!(
             ResolvedRecipe,
             r#"
-            SELECT 
+            SELECT
                 r.recipe_id,
                 r.name as recipe_name,
                 i.ingredient_id,
@@ -519,7 +522,7 @@ impl RecipeOps {
         sqlx::query_as!(
             RecipeStats,
             r#"
-            SELECT 
+            SELECT
                 recipe_id as "recipe_id!",
                 COALESCE(weight, 0) as "weight!",
                 COALESCE(energy, 0) as "energy!"
@@ -562,7 +565,7 @@ impl RecipeOps {
                 group_id,
                 weighed_in
             FROM matching_recipes
-            ORDER BY 
+            ORDER BY
                 matching_ingredients::float / total_ingredients DESC,
                 name ASC
             LIMIT $2
@@ -594,9 +597,12 @@ impl RecipeOps {
         .execute(&mut *tx)
         .await?;
 
-        sqlx::query!("DELETE FROM meta_recipes WHERE parent_id = $1", recipe_id)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query!(
+            "DELETE FROM meta_recipes WHERE parent_id = $1",
+            recipe_id
+        )
+        .execute(&mut *tx)
+        .await?;
 
         // Insert new ingredients
         for ingredient in regular_ingredients {

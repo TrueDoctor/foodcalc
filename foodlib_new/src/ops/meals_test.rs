@@ -1,5 +1,6 @@
 // meals_test.rs
 
+use crate::types::decimal::Amount;
 use crate::{entities::meal::*, error::Error, ops::meals::MealOps};
 use bigdecimal::BigDecimal;
 use pretty_assertions::assert_eq;
@@ -54,7 +55,7 @@ async fn test_update_meal(pool: PgPool) {
         1,
         start_time,
         end_time,
-        BigDecimal::from(1800),
+        Amount::from(1800),
         6,
         Some("Updated meal".to_string()),
     )
@@ -83,7 +84,7 @@ async fn test_add_meal(pool: PgPool) {
         1,
         start_time,
         end_time,
-        BigDecimal::from(1500),
+        Amount::from(1500),
         8,
         Some("New meal".to_string()),
     )
@@ -160,7 +161,7 @@ async fn test_update_event_meals(pool: PgPool) {
         start_time,
         end_time,
         weight: Default::default(),
-        energy: BigDecimal::from(3400),
+        energy: Amount::from(3400),
         servings: 4,
         comment: Some("Updated meal".to_string()),
         weighed_in: false,

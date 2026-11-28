@@ -1,8 +1,8 @@
 // inventories_test.rs
 
 use crate::{entities::inventory::*, error::Error, ops::inventories::InventoryOps};
-use bigdecimal::BigDecimal;
 use pretty_assertions::assert_eq;
+use crate::types::decimal::{Amount};
 
 #[sqlx::test(fixtures("../fixtures/minimal.sql"))]
 async fn test_create_inventory(pool: sqlx::PgPool) {
@@ -102,7 +102,7 @@ async fn test_inventory_items(pool: sqlx::PgPool) {
     let item = InventoryItem {
         inventory_id: 1,
         ingredient_id: 1,
-        amount: BigDecimal::from(100),
+        amount: Amount::from(100),
     };
 
     let created = ops.add_item(item.clone()).await.unwrap();
@@ -110,7 +110,7 @@ async fn test_inventory_items(pool: sqlx::PgPool) {
 
     // Test updating item
     let mut updated = created.clone();
-    updated.amount = BigDecimal::from(200);
+    updated.amount = Amount::from(200);
     let result = ops.update_item(updated.clone()).await.unwrap();
     assert_eq!(result, updated);
 

@@ -10,9 +10,9 @@ use foodlib_new::{
     inventory::InventoryItem,
 };
 use maud::{html, Markup};
-use num::{ToPrimitive, Zero};
 use serde::Deserialize;
 use time::{macros::format_description, OffsetDateTime};
+use foodlib_new::types::decimal::Amount;
 
 use crate::{
     frontend::{events_tab::event_detail_tab, IResponse, MResponse},
@@ -371,22 +371,19 @@ fn get_row_class(item: &ShoppingListItem, inventory: &[InventoryItemWithName]) -
         ""
     }
 }
-fn get_inventory_amount(
-    item: &ShoppingListItem,
-    inventory: &[InventoryItemWithName],
-) -> BigDecimal {
+fn get_inventory_amount(item: &ShoppingListItem, inventory: &[InventoryItemWithName]) -> Amount {
     get_inventory_amount_by_id(item.ingredient_id, inventory)
 }
 
 fn get_inventory_amount_by_id(
     ingredient_id: i32,
     inventory: &[InventoryItemWithName],
-) -> BigDecimal {
+) -> Amount {
     inventory
         .iter()
         .filter(|i| i.ingredient_id == ingredient_id)
         .map(|i| i.amount.clone())
-        .sum::<BigDecimal>()
+        .sum::<Amount>()
 }
 
 fn get_inventory_status(item: &ShoppingListItem, inventory: &[InventoryItemWithName]) -> String {
@@ -394,7 +391,7 @@ fn get_inventory_status(item: &ShoppingListItem, inventory: &[InventoryItemWithN
 
     if inv_amount >= item.weight {
         "Available".to_string()
-    } else if inv_amount > BigDecimal::from(0) {
+    } else if inv_amount > Amount::zero() {
         format!("Insufficient ({:.2} kg available)", inv_amount)
     } else {
         "Not in inventory".to_string()
@@ -431,12 +428,12 @@ async fn export_plain(
         }
         let inv_amount = get_inventory_amount_by_id(item.ingredient_id, &inventory_items);
         let status = if inv_amount > item.weight { "x" } else { " " };
-        let to_buy = (item.weight.clone() - inv_amount).max(BigDecimal::zero());
+        let to_buy = (item.weight.clone() - &inv_amount).max(Amount::zero());
 
         let new_price = item
             .price
             .as_ref()
-            .map(|p| (p / item.weight.clone()) * to_buy.clone());
+            .map(|p| (p.clone() / item.weight.clone()) * to_buy.clone());
 
         output.push_str(&format!(
             "[{}] {} - {:.2} kg {} -> {:.2} kg",
@@ -475,10 +472,10 @@ async fn export_plain(
 /// Format a per-recipe usage breakdown as "3.00kg Recipe 2.00kg Other".
 /// `usages` is the `[(recipe, kg)]` list from `tour_shopping_list_with_usage`.
 /// Returns an empty string when there are no usages.
-fn format_recipe_usage(usages: &[(String, BigDecimal)]) -> String {
+fn format_recipe_usage(usages: &[(String, Amount)]) -> String {
     usages
         .iter()
-        .map(|(recipe, kg)| format!("{:.2}kg {}", kg.to_f64().unwrap_or_default(), recipe))
+        .map(|(recipe, kg)| format!("{:.2}kg {}", kg.to_f64(), recipe))
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -517,7 +514,7 @@ async fn export_metro(
         if inv_amount > item.weight {
             continue;
         }
-        let weight = &item.weight - inv_amount;
+        let weight = item.weight.clone() - &inv_amount;
 
         // Find source with matching ingredient_id
         let Some(source) = sources
@@ -528,8 +525,8 @@ async fn export_metro(
         };
 
         // Round up to whole packages; column 2 is the package count Metro orders.
-        let package_size = source.package_size.to_f64().unwrap();
-        let packages = (weight.to_f64().unwrap() / package_size).ceil();
+        let package_size = source.package_size.to_f64();
+        let packages = (weight.to_f64() / package_size).ceil();
         let total_kg = packages * package_size;
 
         // Comment: "<name>(<count> * <size>kg = <total>kg): <usage breakdown>".
@@ -583,7 +580,7 @@ async fn export_metro(
 }
 
 /// Calculates how much to subtract from a specific inventory for a given ingredient
-fn calculate_subtraction(available: &BigDecimal, remaining: &BigDecimal) -> BigDecimal {
+fn calculate_subtraction(available: &Amount, remaining: &Amount) -> Amount {
     if available >= remaining {
         remaining.clone()
     } else {
@@ -634,7 +631,7 @@ async fn update_inventory(foodlib: FoodLib, ctx: AuthCtx, Path(tour_id): Path<i3
 async fn calculate_inventory_changes(
     lib: &foodlib_new::FoodLib,
     tour_id: i32,
-) -> Result<Vec<(String, i32, String, i32, BigDecimal, BigDecimal, BigDecimal)>> {
+) -> Result<Vec<(String, i32, String, i32, Amount, Amount, Amount)>> {
     let tour = lib.events().get_shopping_tour(tour_id).await?;
     let inventory_ops = lib.inventories();
 
@@ -655,7 +652,7 @@ async fn calculate_inventory_changes(
         // Try to satisfy from each inventory in order
         for inv in &inventories {
             let inv = inv.as_ref().unwrap().clone();
-            if remaining <= BigDecimal::from(0) {
+            if remaining <= Amount::zero() {
                 break;
             }
 
@@ -665,8 +662,8 @@ async fn calculate_inventory_changes(
                 {
                     let to_subtract = calculate_subtraction(&current_item.amount, &remaining);
 
-                    if to_subtract > BigDecimal::from(0) {
-                        let new_amount = current_item.amount.clone() - to_subtract.clone();
+                    if to_subtract > Amount::zero() {
+                        let new_amount = current_item.amount.clone() - &to_subtract;
                         changes.push((
                             inv.name.clone(),
                             inv.id,
@@ -676,7 +673,7 @@ async fn calculate_inventory_changes(
                             to_subtract.clone(),
                             new_amount,
                         ));
-                        remaining -= to_subtract;
+                        remaining -= &to_subtract;
                     }
                 }
             }
