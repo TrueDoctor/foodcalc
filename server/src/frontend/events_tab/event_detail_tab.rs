@@ -3,7 +3,6 @@ use axum::{
     extract::{Form, Path, State},
     routing::{delete, get, post},
 };
-use bigdecimal::ToPrimitive;
 use foodlib_new::{
     auth_context::AuthCtx,
     error::{Error, Result},
@@ -65,7 +64,7 @@ struct ShiftTimesForm {
 async fn handle_shift_times(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Path(event_id): Path<i32>,
+    Path(event_id): Path<EventId>,
     Form(form): Form<ShiftTimesForm>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
@@ -78,7 +77,7 @@ async fn handle_shift_times(
 async fn render_meal_prices(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Path(event_id): Path<i32>,
+    Path(event_id): Path<EventId>,
 ) -> MResponse {
     use bigdecimal::ToPrimitive;
     use std::collections::HashMap;
@@ -86,7 +85,7 @@ async fn render_meal_prices(
     ctx.assert_can_edit_event(event_id).await?;
     let meals = foodlib.meals().get_event_meals(event_id).await?;
     let prices = foodlib.meals().get_event_meal_prices(event_id).await?;
-    let price_by_meal: HashMap<i32, f64> = prices
+    let price_by_meal: HashMap<MealId, f64> = prices
         .into_iter()
         .map(|(id, p)| (id, p.to_f64().unwrap_or_default()))
         .collect();
@@ -109,7 +108,7 @@ async fn render_meal_prices(
         .await?
         .budget
         .as_ref()
-        .and_then(|b| b.to_f64())
+        .map(|b| b.to_f64())
         .filter(|b| *b > 0.0);
     let total_color = match budget {
         Some(b) if event_total > b => "text-red-600 dark:text-red-400",
@@ -147,7 +146,7 @@ async fn render_meal_prices(
 pub async fn delete_override_dialog(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Path((event_id, source_id)): Path<(i32, i32)>,
+    Path((event_id, source_id)): Path<(EventId, IngredientSourceId)>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
     let overrides = foodlib.events().get_source_overrides(event_id).await?;
@@ -173,7 +172,7 @@ pub async fn delete_override_dialog(
 pub async fn delete_override(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Path((event_id, source_id)): Path<(i32, i32)>,
+    Path((event_id, source_id)): Path<(EventId, IngredientSourceId)>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
     foodlib
@@ -186,7 +185,7 @@ pub async fn delete_override(
 pub async fn delete_meal_dialog(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Path((event_id, meal_id)): Path<(i32, i32)>,
+    Path((event_id, meal_id)): Path<(EventId, MealId)>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
     let meal = foodlib.meals().get_meal(meal_id).await?;
@@ -204,7 +203,7 @@ pub async fn delete_meal_dialog(
 
 pub async fn export_recipe_pdf(
     State(state): State<MyAppState>,
-    Path(meal_id): Path<i32>,
+    Path(meal_id): Path<MealId>,
 ) -> Result<([(axum::http::HeaderName, String); 2], Vec<u8>)> {
     let recipe_info = state.export().fetch_meal_recipe(meal_id).await?;
     let title = recipe_info.name.to_owned();
@@ -231,7 +230,7 @@ pub async fn export_recipe_pdf(
 
 pub async fn export_food_prep_pdf(
     State(state): State<MyAppState>,
-    Path(prep_id): Path<i32>,
+    Path(prep_id): Path<FoodPrepId>,
 ) -> Result<([(axum::http::HeaderName, String); 2], Vec<u8>)> {
     let recipe_info = state.export().fetch_food_prep_recipe(prep_id).await?;
     let title = format!("{}_prep", recipe_info.name);
@@ -260,7 +259,7 @@ pub async fn export_food_prep_pdf(
 pub async fn export_dish_labels_tent(
     State(state): State<MyAppState>,
     ctx: AuthCtx,
-    Path(event_id): Path<i32>,
+    Path(event_id): Path<EventId>,
 ) -> Result<([(axum::http::HeaderName, String); 2], Vec<u8>)> {
     ctx.assert_can_edit_event(event_id).await?;
     dish_labels_response(&state, event_id).await
@@ -268,7 +267,7 @@ pub async fn export_dish_labels_tent(
 
 async fn dish_labels_response(
     state: &MyAppState,
-    event_id: i32,
+    event_id: EventId,
 ) -> Result<([(axum::http::HeaderName, String); 2], Vec<u8>)> {
     let info = state.export().fetch_event_allergens(event_id).await?;
     let filename = format!("{}_dish_labels_tent", sanitize_filename(&info.event_name));
@@ -303,7 +302,7 @@ async fn dish_labels_response(
 pub async fn export_event_allergens(
     State(state): State<MyAppState>,
     ctx: AuthCtx,
-    Path(event_id): Path<i32>,
+    Path(event_id): Path<EventId>,
 ) -> Result<([(axum::http::HeaderName, String); 2], Vec<u8>)> {
     ctx.assert_can_edit_event(event_id).await?;
     let info = state.export().fetch_event_allergens(event_id).await?;
@@ -337,7 +336,7 @@ pub async fn export_event_allergens(
 pub async fn export_all_pdf(
     State(state): State<MyAppState>,
     ctx: AuthCtx,
-    Path(event_id): Path<i32>,
+    Path(event_id): Path<EventId>,
 ) -> Result<([(axum::http::HeaderName, String); 2], Vec<u8>)> {
     ctx.assert_can_edit_event(event_id).await?;
     let event = state.events().get(event_id).await?;
@@ -377,7 +376,7 @@ fn sanitize_filename(s: &str) -> String {
         .collect()
 }
 
-pub async fn event_form(foodlib: FoodLib, ctx: AuthCtx, Path(event_id): Path<i32>) -> MResponse {
+pub async fn event_form(foodlib: FoodLib, ctx: AuthCtx, Path(event_id): Path<EventId>) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
     let stores = foodlib.stores().list().await?;
     let overrides = foodlib.events().get_source_overrides(event_id).await?;
@@ -409,10 +408,10 @@ pub async fn event_form(foodlib: FoodLib, ctx: AuthCtx, Path(event_id): Path<i32
     // Create a dummy source for the "add new" row
     let dummy_source = SourceOverrideView {
         event_id,
-        ingredient_id: -1,
-        source_id: -1,
+        ingredient_id: IngredientId::invalid(),
+        source_id: IngredientSourceId::invalid(),
         ingredient_name: String::new(),
-        store_id: -1,
+        store_id: StoreId::invalid(),
         store_name: String::new(),
     };
 
@@ -433,7 +432,7 @@ pub async fn event_form(foodlib: FoodLib, ctx: AuthCtx, Path(event_id): Path<i32
                 div class="flex flex-row items-center gap-1 whitespace-nowrap" {
                     span class="font-semibold" id="event-total-price" { "Total …" }
                     span { "/" }
-                    input name="budget" class="text w-24" type="text" value=(event.budget.as_ref().and_then(|x|x.to_f64()).unwrap_or(0.));
+                    input name="budget" class="text w-24" type="text" value=(event.budget.as_ref().map(|x| x.to_f64()).unwrap_or(0.));
                 }
                 (owner_select)
                 button class="btn btn-primary " hx-post=(format!("/events/edit/{}", event_id)) hx-include="closest #event_form" hx-target="#content" hx-swap="innerHTML" hx-indicator=".htmx-indicator" {"Submit"}
@@ -500,7 +499,7 @@ pub async fn event_form(foodlib: FoodLib, ctx: AuthCtx, Path(event_id): Path<i32
     })
 }
 
-async fn ingredients_per_serving(foodlib: FoodLib, meal_id: Path<i32>) -> MResponse {
+async fn ingredients_per_serving(foodlib: FoodLib, meal_id: Path<MealId>) -> MResponse {
     let event_meal_ingredients = foodlib.meals().get_meal_ingredients(meal_id.0).await?;
     let meal = foodlib.meals().get_meal(meal_id.0).await?;
 
@@ -523,11 +522,13 @@ async fn ingredients_per_serving(foodlib: FoodLib, meal_id: Path<i32>) -> MRespo
 
 use bigdecimal::BigDecimal;
 use std::collections::HashMap;
+use foodlib_new::types::ids::{EventId, FoodPrepId, GroupId, IngredientId, IngredientSourceId, MealId, StoreId};
+use foodlib_new::types::decimal::{Amount, Money};
 
 async fn render_ingredients_without_tours(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Path(event_id): Path<i32>,
+    Path(event_id): Path<EventId>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
     let mut uncovered_ingredients = foodlib
@@ -535,7 +536,7 @@ async fn render_ingredients_without_tours(
         .get_ingredients_without_tour(event_id)
         .await?;
     // Remove water from ingredient list
-    uncovered_ingredients.retain(|i| i.ingredient_id != 4);
+    uncovered_ingredients.retain(|i| i.ingredient_id != IngredientId(4));
 
     if uncovered_ingredients.is_empty() {
         return Ok(html! {});
@@ -553,10 +554,10 @@ async fn render_ingredients_without_tours(
             ingredient
                 .weight
                 .clone()
-                .unwrap_or(BigDecimal::from_f64(-1.).unwrap())
+                .unwrap_or(Amount::from(BigDecimal::from_f64(-1.).unwrap()))
         ));
 
-        total_weight += &ingredient.weight.clone().unwrap_or_default();
+        total_weight += &ingredient.weight.clone().unwrap_or_default().0;
     }
 
     // Sort stores alphabetically for consistent display
@@ -595,7 +596,7 @@ async fn render_ingredients_without_tours(
 
 pub async fn render_shopping_tours(
     foodlib: &FoodLib,
-    event_id: i32,
+    event_id: EventId,
     stores: &[foodlib_new::store::Store],
     default_date: time::OffsetDateTime,
 ) -> MResponse {
@@ -643,7 +644,7 @@ pub async fn render_shopping_tours(
 /// directly — no detail-page round-trip. Editing an existing tour still goes
 /// through the detail page (it carries the shopping-list + inventory UI).
 fn tour_add_row(
-    event_id: i32,
+    event_id: EventId,
     stores: &[foodlib_new::store::Store],
     default_date: time::OffsetDateTime,
 ) -> Markup {
@@ -683,9 +684,9 @@ fn format_event_meal_ingredient(
     html! {
         tr {
             td { (event_meal_ingredient.ingredient) }
-            (format(event_meal_ingredient.weight.to_f64().unwrap_or_default() / portions * 1000., "g"))
-            (format(event_meal_ingredient.energy.to_f64().unwrap_or_default() / portions / 100. , "kj"))
-            (format(event_meal_ingredient.price.to_f64().unwrap_or_default() / portions, "€"))
+            (format(event_meal_ingredient.weight.to_f64() / portions * 1000., "g"))
+            (format(event_meal_ingredient.energy.to_f64() / portions / 100. , "kj"))
+            (format(event_meal_ingredient.price.to_f64() / portions, "€"))
         }
     }
 }
@@ -695,13 +696,13 @@ struct EventForm {
     name: String,
     comment: String,
     budget: Option<f64>,
-    group_id: i32,
+    group_id: GroupId,
 }
 
 async fn update_event(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    event_id: Path<i32>,
+    event_id: Path<EventId>,
     event_data: Form<EventForm>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id.0).await?;
@@ -709,14 +710,14 @@ async fn update_event(
     if current.group_id != event_data.group_id {
         move_group::assert_can_move_to(&ctx, event_data.group_id)?;
     }
-    let budget = event_data.budget.and_then(bigdecimal::BigDecimal::from_f64);
+    let budget = event_data.budget.and_then(Money::from_f64);
 
     let event = Event {
         id: event_id.0,
         name: event_data.name.clone(),
         comment: (!event_data.comment.is_empty()).then(|| event_data.comment.clone()),
         budget,
-        group_id: 0, // Placeholder; ops-level update ignores group_id
+        group_id: GroupId::unset(), // Placeholder; ops-level update ignores group_id
     };
 
     foodlib.events().update(event).await?;
@@ -734,13 +735,13 @@ async fn update_event(
 #[derive(Deserialize, Debug)]
 struct SourceData {
     ingredient: String,
-    store_id: i32,
+    store_id: StoreId,
 }
 
 async fn update_override(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Path((event_id, ingredient_id)): Path<(i32, i32)>,
+    Path((event_id, ingredient_id)): Path<(EventId, IngredientId)>,
     Form(source): Form<SourceData>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
@@ -761,7 +762,7 @@ async fn update_override(
     // Adding a brand-new override (id -1 from the Add row) must re-render the
     // form so the new row appears. Editing an existing override only changes
     // prices, so refresh just the price cells via the OOB swaps.
-    if ingredient_id == -1 {
+    if ingredient_id == IngredientId::invalid() {
         event_form(foodlib, ctx, Path(event_id)).await
     } else {
         render_meal_prices(foodlib, ctx, Path(event_id)).await
@@ -788,7 +789,7 @@ fn format_event_source_override(
         },
     };
 
-    let is_new = source_override.ingredient_id == -1;
+    let is_new = !source_override.ingredient_id.is_valid();
     let post_url = format!(
         "/events/edit/{}/overrides/{}",
         source_override.event_id, source_override.ingredient_id
@@ -841,7 +842,7 @@ fn format_event_source_override(
 /// prepopulated via querystring, so the user can fill the remaining required
 /// fields (place, end_time, energy, comment) before saving.
 fn meal_add_row(
-    event_id: i32,
+    event_id: EventId,
     recipes: &[foodlib_new::recipe::Recipe],
     default_start: time::OffsetDateTime,
 ) -> Markup {
@@ -878,7 +879,7 @@ fn meal_add_row(
 /// Render meals grouped by `start_time`. `meals` is start_time-ordered, so
 /// each contiguous run sharing a start time is one group, preceded by a header
 /// row with the group's date/time and subtotal that also draws the divider.
-fn format_event_meal_groups(event_id: i32, meals: &[Meal]) -> Markup {
+fn format_event_meal_groups(event_id: EventId, meals: &[Meal]) -> Markup {
     html! {
         @for group in meals.chunk_by(|a, b| a.start_time == b.start_time) {
             (meal_group_header_row(group[0].start_time, group))
@@ -918,14 +919,11 @@ fn meal_group_header_row(start_time: time::OffsetDateTime, group: &[Meal]) -> Ma
     // Energy summed in kj (energy_per_serving × servings), shown in MJ.
     let total_energy_mj: f64 = group
         .iter()
-        .map(|m| m.energy.to_f64().unwrap_or_default() * m.servings as f64)
+        .map(|m| m.energy.to_f64() * m.servings as f64)
         .sum::<f64>()
         / 1000.;
     // `weight` from the query is already total meal weight in kg.
-    let total_weight_kg: f64 = group
-        .iter()
-        .map(|m| m.weight.to_f64().unwrap_or_default())
-        .sum();
+    let total_weight_kg: f64 = group.iter().map(|m| m.weight.to_f64()).sum();
 
     // Group end = latest end among its meals. Show only the time-of-day when it
     // lands on the start's calendar day, otherwise the full end date+time.
@@ -961,7 +959,7 @@ fn meal_group_header_row(start_time: time::OffsetDateTime, group: &[Meal]) -> Ma
     }
 }
 
-fn format_event_meal(event_id: i32, event_meal: &Meal) -> Markup {
+fn format_event_meal(event_id: EventId, event_meal: &Meal) -> Markup {
     let format = |label: &'static str, x, unit| html! { td data-label=(label) { (&format!("{:.3}{}", x, unit)) } };
     let comment = event_meal.comment.as_deref().unwrap_or("").trim().to_string();
 
@@ -985,8 +983,8 @@ fn format_event_meal(event_id: i32, event_meal: &Meal) -> Markup {
                 }
             }
             td data-label="Servings" { (event_meal.servings) }
-            (format("Energy", event_meal.energy.to_f64().unwrap_or_default(), "kj"))
-            (format("Weight", event_meal.weight.to_f64().unwrap_or_default() / event_meal.servings as f64 * 1000., "g"))
+            (format("Energy", event_meal.energy.to_f64(), "kj"))
+            (format("Weight", event_meal.weight.to_f64() / event_meal.servings as f64 * 1000., "g"))
             td data-label="Price" id=(format!("meal-price-{}", event_meal.meal_id)) { "…" }
             td class="no-label" {
                 div class="flex flex-row flex-nowrap gap-2 justify-end items-center" {
