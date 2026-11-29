@@ -30,8 +30,8 @@ fn create_pdf(text: String) -> eyre::Result<Vec<u8>> {
         .output
         .map_err(|e| eyre::eyre!("typst compile error: {e:?}"))?;
     let options = Default::default();
-    let pdf = typst_pdf::pdf(&doc, &options)
-        .map_err(|e| eyre::eyre!("Could not generate pdf: {e:?}"))?;
+    let pdf =
+        typst_pdf::pdf(&doc, &options).map_err(|e| eyre::eyre!("Could not generate pdf: {e:?}"))?;
     Ok(pdf)
 }
 
@@ -181,7 +181,6 @@ fn format_time(t: time::OffsetDateTime) -> String {
     t.format(&f).unwrap_or_default()
 }
 
-
 /// Subrecipe ids that should render inline on the previous page instead of
 /// forcing their own page. These are the "boiling water" helper recipes whose
 /// step timing (calibrated for a 3.5 kW induction stove) still matters but
@@ -263,7 +262,9 @@ fn water_extra_ingredients(
     let mut map = std::collections::HashMap::new();
     for section in subrecipes {
         let rows = &section.ingredients;
-        let Some(id) = rows.first().map(|sr| sr.subrecipe_id) else { continue };
+        let Some(id) = rows.first().map(|sr| sr.subrecipe_id) else {
+            continue;
+        };
         if !WATER_RECIPE_IDS.contains(&id) {
             continue;
         }
@@ -368,8 +369,7 @@ fn format_subrecipe(
     for ingredient in &meta_ingredients {
         // A meta-ingredient sourced from food prep is flagged so the template can
         // mark it and the cook knows not to make it fresh.
-        let from_prep = meta_child_id(ingredient)
-            .is_some_and(|id| prepped_ids.contains(&id));
+        let from_prep = meta_child_id(ingredient).is_some_and(|id| prepped_ids.contains(&id));
         writeln!(
             text,
             r#"("{}",{},{}),"#,
@@ -402,12 +402,7 @@ fn format_subrecipe(
     if let Some(prep_for) = prep_for {
         write!(text, ", prep_for: (")?;
         for (name, pct) in prep_for {
-            write!(
-                text,
-                r#"("{}",{:.1}),"#,
-                escape_typst_string(name),
-                pct
-            )?;
+            write!(text, r#"("{}",{:.1}),"#, escape_typst_string(name), pct)?;
         }
         write!(text, ")")?;
     }
@@ -424,8 +419,7 @@ fn format_subrecipe(
     // The meta-ingredient weight is the scaled water amount for this usage site.
     write!(text, ", water: (")?;
     for meta in &meta_ingredients {
-        let Some(water_id) = meta_child_id(meta).filter(|id| WATER_RECIPE_IDS.contains(id))
-        else {
+        let Some(water_id) = meta_child_id(meta).filter(|id| WATER_RECIPE_IDS.contains(id)) else {
             continue;
         };
         let water_kg = meta.weight.to_f64().unwrap_or_default();
@@ -511,15 +505,17 @@ mod tests {
             ("event_allergens.typ", EVENT_ALLERGENS_TEMPLATE),
         ] {
             let src = format!("{template}\n#dietary_badges({dietary})\n");
-            create_pdf(src)
-                .unwrap_or_else(|e| panic!("template {name} failed to compile: {e:?}"));
+            create_pdf(src).unwrap_or_else(|e| panic!("template {name} failed to compile: {e:?}"));
         }
     }
 
     #[test]
     fn split_properties_routes_hinweis_prefix() {
         use crate::entities::property::Property;
-        let p = |n: &str| Property { id: 0, name: n.to_string() };
+        let p = |n: &str| Property {
+            id: 0,
+            name: n.to_string(),
+        };
         let (contains, may, hinweise) = split_properties(&[
             p("gluten"),
             p("~spuren-soja"),
