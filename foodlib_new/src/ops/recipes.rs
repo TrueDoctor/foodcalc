@@ -685,8 +685,8 @@ impl TryFrom<RecipeStepDB> for RecipeStep {
 
     fn try_from(row: RecipeStepDB) -> Result<Self> {
         Ok(Self {
-            id: RecipeStepId(row.id),
-            recipe_id: RecipeId(row.recipe_id),
+            id: row.id,
+            recipe_id: row.recipe_id,
             order: row.order,
             name: row.name,
             description: row.description,
