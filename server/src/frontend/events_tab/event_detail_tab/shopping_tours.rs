@@ -1,9 +1,14 @@
+use crate::{
+    frontend::{events_tab::event_detail_tab, IResponse, MResponse},
+    FoodLib, MyAppState,
+};
 use axum::{
     extract::{Form, Path, State},
     response::IntoResponse,
     routing::{delete, get, post},
 };
 use bigdecimal::BigDecimal;
+use foodlib_new::types::ids::{EventId, IngredientId, InventoryId, ShoppingTourId, StoreId};
 use foodlib_new::{auth_context::AuthCtx, error::Result, inventory::InventoryItemWithName};
 use foodlib_new::{
     event::{NewShoppingTour, ShoppingListItem, ShoppingTour},
@@ -13,11 +18,6 @@ use maud::{html, Markup};
 use num::{ToPrimitive, Zero};
 use serde::Deserialize;
 use time::{macros::format_description, OffsetDateTime};
-use foodlib_new::types::ids::{EventId, IngredientId, InventoryId, ShoppingTourId, StoreId};
-use crate::{
-    frontend::{events_tab::event_detail_tab, IResponse, MResponse},
-    FoodLib, MyAppState,
-};
 
 pub(crate) fn shopping_tour_router() -> axum::Router<MyAppState> {
     axum::Router::new()
@@ -603,7 +603,11 @@ async fn toggle_inventory(
     edit_shopping_tour(State(state), ctx, Path((event_id, form.tour_id))).await
 }
 
-async fn update_inventory(foodlib: FoodLib, ctx: AuthCtx, Path(tour_id): Path<ShoppingTourId>) -> MResponse {
+async fn update_inventory(
+    foodlib: FoodLib,
+    ctx: AuthCtx,
+    Path(tour_id): Path<ShoppingTourId>,
+) -> MResponse {
     ctx.assert_can_edit_shopping_tour(tour_id).await?;
     let changes = calculate_inventory_changes(&foodlib.0, tour_id).await?;
     let tour = foodlib.events().get_shopping_tour(tour_id).await?;
@@ -627,7 +631,17 @@ async fn update_inventory(foodlib: FoodLib, ctx: AuthCtx, Path(tour_id): Path<Sh
 async fn calculate_inventory_changes(
     lib: &foodlib_new::FoodLib,
     tour_id: ShoppingTourId,
-) -> Result<Vec<(String, InventoryId, String, IngredientId, BigDecimal, BigDecimal, BigDecimal)>> {
+) -> Result<
+    Vec<(
+        String,
+        InventoryId,
+        String,
+        IngredientId,
+        BigDecimal,
+        BigDecimal,
+        BigDecimal,
+    )>,
+> {
     let tour = lib.events().get_shopping_tour(tour_id).await?;
     let inventory_ops = lib.inventories();
 

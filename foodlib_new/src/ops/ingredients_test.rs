@@ -2,14 +2,8 @@ use bigdecimal::BigDecimal;
 use pretty_assertions::assert_eq;
 use std::str::FromStr;
 
-use crate::types::ids::{
-    GroupId, IngredientId, IngredientSourceId, PropertyId, StoreId, UnitId,
-};
-use crate::{
-    entities::ingredient::*,
-    error::Error,
-    ops::ingredients::IngredientOps,
-};
+use crate::types::ids::{GroupId, IngredientId, IngredientSourceId, PropertyId, StoreId, UnitId};
+use crate::{entities::ingredient::*, error::Error, ops::ingredients::IngredientOps};
 
 #[sqlx::test(fixtures("../fixtures/minimal.sql"))]
 async fn test_create_ingredient(pool: sqlx::PgPool) {

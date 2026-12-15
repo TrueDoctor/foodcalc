@@ -1,8 +1,5 @@
 use crate::types::ids::{GroupId, IngredientId, InventoryId};
-use crate::{
-    entities::inventory::*,
-    error::Result,
-};
+use crate::{entities::inventory::*, error::Result};
 use sqlx::PgPool;
 use std::sync::Arc;
 
@@ -63,9 +60,12 @@ impl InventoryOps {
     }
 
     pub async fn delete(&self, id: InventoryId) -> Result<()> {
-        sqlx::query!(r#"DELETE FROM inventories WHERE inventory_id = $1"#, id.get())
-            .execute(&*self.pool)
-            .await?;
+        sqlx::query!(
+            r#"DELETE FROM inventories WHERE inventory_id = $1"#,
+            id.get()
+        )
+        .execute(&*self.pool)
+        .await?;
 
         Ok(())
     }

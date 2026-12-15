@@ -1,8 +1,8 @@
 // meals_test.rs
 
+use crate::types::ids::{EventId, IngredientId, MealId, PlaceId, RecipeId};
 use crate::{entities::meal::*, error::Error, ops::meals::MealOps};
 use bigdecimal::BigDecimal;
-use crate::types::ids::{EventId, IngredientId, MealId, PlaceId, RecipeId};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 use std::sync::Arc;

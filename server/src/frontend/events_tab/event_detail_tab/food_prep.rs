@@ -1,9 +1,14 @@
 use std::collections::hash_map::Entry;
 
+use crate::{
+    frontend::{events_tab::event_detail_tab, html_error, icons, MResponse},
+    FoodLib, MyAppState,
+};
 use axum::{
     extract::{Form, Path, State},
     routing::{delete, get, post},
 };
+use foodlib_new::types::ids::{EventId, FoodPrepId, RecipeId};
 use foodlib_new::{
     auth_context::AuthCtx,
     event::{FoodPrep, NewFoodPrep},
@@ -12,11 +17,6 @@ use foodlib_new::{
 use maud::{html, Markup};
 use serde::Deserialize;
 use time::{macros::format_description, OffsetDateTime};
-use foodlib_new::types::ids::{EventId, FoodPrepId, RecipeId};
-use crate::{
-    frontend::{events_tab::event_detail_tab, html_error, icons, MResponse},
-    FoodLib, MyAppState,
-};
 
 pub(crate) fn food_prep_router() -> axum::Router<MyAppState> {
     axum::Router::new()

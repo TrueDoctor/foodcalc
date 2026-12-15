@@ -1,10 +1,14 @@
+use super::MResponse;
+use crate::frontend::{icons, move_group};
 use crate::FoodLib;
+use crate::MyAppState;
 use axum::{
     extract::{Form, Path, Query},
     http::HeaderMap,
     routing::{get, post, put},
 };
 use bigdecimal::BigDecimal;
+use foodlib_new::types::ids::{GroupId, IngredientId, InventoryId};
 use foodlib_new::{
     auth_context::AuthCtx,
     ingredient::Ingredient,
@@ -12,10 +16,6 @@ use foodlib_new::{
 };
 use maud::{html, Markup};
 use serde::Deserialize;
-use foodlib_new::types::ids::{GroupId, IngredientId, InventoryId};
-use super::MResponse;
-use crate::frontend::{icons, move_group};
-use crate::MyAppState;
 
 pub(crate) fn inventories_router() -> axum::Router<MyAppState> {
     axum::Router::new()
@@ -463,7 +463,11 @@ async fn edit_row(foodlib: FoodLib, ctx: AuthCtx, Path(id): Path<InventoryId>) -
     })
 }
 
-async fn delete_inventory(foodlib: FoodLib, ctx: AuthCtx, Path(id): Path<InventoryId>) -> MResponse {
+async fn delete_inventory(
+    foodlib: FoodLib,
+    ctx: AuthCtx,
+    Path(id): Path<InventoryId>,
+) -> MResponse {
     ctx.assert_can_edit_inventory(id).await?;
     foodlib.inventories().delete(id).await?;
     let inventories = foodlib.inventories().list().await?;

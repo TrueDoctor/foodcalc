@@ -23,16 +23,18 @@
 
 use std::collections::HashMap;
 
+use crate::{frontend::MResponse, FoodLib, MyAppState};
 use axum::{
     extract::{Form, Path},
     routing::{get, post},
 };
 use foodlib_new::auth_context::AuthCtx;
+use foodlib_new::types::ids::{
+    EventId, FoodPrepId, MealId, RecipeId, ShoppingTourId, TimelineEntityId,
+};
 use maud::{html, Markup};
 use serde::Deserialize;
 use time::{macros::format_description, Date, Duration, OffsetDateTime, PrimitiveDateTime, Time};
-use foodlib_new::types::ids::{EventId, FoodPrepId, MealId, RecipeId, ShoppingTourId, TimelineEntityId};
-use crate::{frontend::MResponse, FoodLib, MyAppState};
 
 pub(crate) fn timeline_router() -> axum::Router<MyAppState> {
     axum::Router::new()
@@ -159,7 +161,10 @@ impl ItemKind {
 ///
 /// Food-prep rows only carry a `recipe_id`, so recipe names are resolved once
 /// via a single `recipes().list()` into a lookup map (avoids N queries).
-async fn collect_items(foodlib: &FoodLib, event_id: EventId) -> foodlib_new::Result<Vec<TimelineItem>> {
+async fn collect_items(
+    foodlib: &FoodLib,
+    event_id: EventId,
+) -> foodlib_new::Result<Vec<TimelineItem>> {
     let meals = foodlib.meals().get_event_meals(event_id).await?;
     let tours = foodlib.events().get_shopping_tours(event_id).await?;
     let preps = foodlib.events().get_food_prep_tasks(event_id).await?;
@@ -662,7 +667,12 @@ fn resize_handle(edge: &str) -> Markup {
 
 /// Render one lane (grid row): a relative track holding the gridlines plus the
 /// absolutely-positioned bars assigned to this lane.
-fn render_lane(lane: &[TimelineItem], bounds: WindowBounds, event_id: EventId, day: Date) -> Markup {
+fn render_lane(
+    lane: &[TimelineItem],
+    bounds: WindowBounds,
+    event_id: EventId,
+    day: Date,
+) -> Markup {
     html! {
         div class="relative h-7 w-full" {
             (render_gridlines(bounds))
@@ -674,7 +684,11 @@ fn render_lane(lane: &[TimelineItem], bounds: WindowBounds, event_id: EventId, d
 }
 
 /// Render the whole timeline for one event.
-pub async fn timeline_view(foodlib: FoodLib, ctx: AuthCtx, Path(event_id): Path<EventId>) -> MResponse {
+pub async fn timeline_view(
+    foodlib: FoodLib,
+    ctx: AuthCtx,
+    Path(event_id): Path<EventId>,
+) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
 
     let event = foodlib.events().get(event_id).await?;

@@ -1,13 +1,13 @@
+use crate::frontend::home;
+use crate::frontend::{CSS_HASH, TIMELINE_JS_HASH};
 use axum::{
     body::Body, extract::Request, http::Response, middleware::Next, response::IntoResponse,
 };
 use axum_extra::extract::Host;
 use foodlib_new::auth::AuthSession;
+use foodlib_new::types::ids::UserId;
 use foodlib_new::user::User;
 use maud::{html, DOCTYPE};
-use foodlib_new::types::ids::UserId;
-use crate::frontend::home;
-use crate::frontend::{CSS_HASH, TIMELINE_JS_HASH};
 
 pub async fn htmx_middleware(
     mut auth: AuthSession,

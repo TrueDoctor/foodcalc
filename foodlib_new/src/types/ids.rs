@@ -129,20 +129,9 @@ make_id!(/// Primary key of the `ingredient_sources` table.
 make_id!(/// Primary key of the `audit_log` table.
     AuditId: i64);
 
-
 /// Polymorphic entity ID used with `AuditRecord::entity_type`.
 #[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Default,
-    Serialize,
-    Deserialize,
-    sqlx::Type,
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize, sqlx::Type,
 )]
 #[sqlx(transparent)]
 #[serde(transparent)]
@@ -158,7 +147,6 @@ impl fmt::Display for EntityId {
         fmt::Display::fmt(&self.0, f)
     }
 }
-
 
 macro_rules! impl_entity_id_from {
     ($($source:ty),* $(,)?) => {
@@ -190,8 +178,6 @@ impl_entity_id_from!(
     IngredientSourceId,
 );
 
-
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,7 +206,6 @@ mod tests {
         assert_eq!(back, RecipeId(42));
     }
 }
-
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TimelineEntityId {

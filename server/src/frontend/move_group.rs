@@ -1,10 +1,10 @@
+use foodlib_new::types::ids::GroupId;
 use foodlib_new::{
     auth_context::AuthCtx,
     error::{Error, Result},
     user::Group,
 };
 use maud::{html, Markup};
-use foodlib_new::types::ids::GroupId;
 
 /// Groups the user could plausibly move an entity into:
 /// - Admins: every group except the current one

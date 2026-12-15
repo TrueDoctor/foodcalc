@@ -1,8 +1,8 @@
 // inventories_test.rs
 
+use crate::types::ids::{GroupId, IngredientId, InventoryId};
 use crate::{entities::inventory::*, error::Error, ops::inventories::InventoryOps};
 use bigdecimal::BigDecimal;
-use crate::types::ids::{GroupId, IngredientId, InventoryId};
 use pretty_assertions::assert_eq;
 
 #[sqlx::test(fixtures("../fixtures/minimal.sql"))]

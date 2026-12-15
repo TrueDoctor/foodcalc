@@ -1,5 +1,5 @@
-use bigdecimal::BigDecimal;
 use crate::types::ids::{EventId, IngredientId, MealId, PlaceId, RecipeId};
+use bigdecimal::BigDecimal;
 
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;

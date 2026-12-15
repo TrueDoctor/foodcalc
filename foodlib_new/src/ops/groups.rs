@@ -1,7 +1,10 @@
 use crate::types::ids::GroupId;
 use crate::user::User;
 
-pub async fn members_of_group(foodlib: &crate::FoodLib, group_id: GroupId) -> crate::Result<Vec<User>> {
+pub async fn members_of_group(
+    foodlib: &crate::FoodLib,
+    group_id: GroupId,
+) -> crate::Result<Vec<User>> {
     let pool = foodlib.pool_arc();
     let rows = sqlx::query_as!(
         User,

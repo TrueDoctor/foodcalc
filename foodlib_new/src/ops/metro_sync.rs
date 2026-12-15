@@ -224,7 +224,10 @@ impl MetroSyncOps {
         Ok(rec.rows_affected() as usize)
     }
 
-    async fn load_metro_sources(&self, ingredient_id: Option<IngredientId>) -> Result<Vec<MetroSource>> {
+    async fn load_metro_sources(
+        &self,
+        ingredient_id: Option<IngredientId>,
+    ) -> Result<Vec<MetroSource>> {
         let rows: Vec<MetroSource> = match ingredient_id {
             Some(id) => sqlx::query!(
                 r#"
@@ -269,7 +272,11 @@ impl MetroSyncOps {
         Ok(rows.into_iter().filter(|s| !s.url.is_empty()).collect())
     }
 
-    async fn apply_allergens(&self, ingredient_id: IngredientId, article: &Article) -> Result<usize> {
+    async fn apply_allergens(
+        &self,
+        ingredient_id: IngredientId,
+        article: &Article,
+    ) -> Result<usize> {
         let classified = AllergenOps::classify_article(article);
         if classified.is_empty() {
             return Ok(0);

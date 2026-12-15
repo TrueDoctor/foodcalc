@@ -10,10 +10,10 @@ use maud::{html, Markup};
 use serde::Deserialize;
 use time::OffsetDateTime;
 
+use crate::frontend::MResponse;
 use crate::{FoodLib, MyAppState};
 use foodlib_new::auth_context::AuthCtx;
 use foodlib_new::types::ids::{GroupId, UserId};
-use crate::frontend::MResponse;
 
 pub(crate) fn users_router() -> axum::Router<MyAppState> {
     axum::Router::new()
@@ -156,7 +156,11 @@ async fn create_user(
     })
 }
 
-async fn user_detail_view(foodlib: FoodLib, ctx: AuthCtx, Path(user_id): Path<UserId>) -> MResponse {
+async fn user_detail_view(
+    foodlib: FoodLib,
+    ctx: AuthCtx,
+    Path(user_id): Path<UserId>,
+) -> MResponse {
     assert_admin(&ctx)?;
     render_user_detail(&foodlib, user_id).await
 }

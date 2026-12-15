@@ -1,4 +1,7 @@
+use super::{IResponse, MResponse};
+use crate::frontend::{icons, move_group, LOGIN_URL};
 use crate::FoodLib;
+use crate::MyAppState;
 use axum::extract::{Form, Path, Query};
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
@@ -8,6 +11,7 @@ use foodlib_new::auth::AuthBackend;
 use foodlib_new::auth_context::AuthCtx;
 use foodlib_new::ingredient::IngredientWithSource;
 use foodlib_new::ops::units::KILOGRAM_UNIT_ID;
+use foodlib_new::types::ids::{GroupId, IngredientId, IngredientSourceId, PropertyId, StoreId};
 use foodlib_new::user::User;
 use foodlib_new::{
     error::Error,
@@ -17,10 +21,6 @@ use foodlib_new::{
 use maud::{html, Markup};
 use num::{FromPrimitive, ToPrimitive};
 use serde::Deserialize;
-use foodlib_new::types::ids::{GroupId, IngredientId, IngredientSourceId, PropertyId, StoreId};
-use super::{IResponse, MResponse};
-use crate::frontend::{icons, move_group, LOGIN_URL};
-use crate::MyAppState;
 
 pub(crate) fn ingredients_router() -> axum::Router<MyAppState> {
     axum::Router::new()
@@ -471,7 +471,11 @@ async fn sources_table(foodlib: FoodLib, user: Option<User>, id: Path<Ingredient
     })
 }
 
-async fn properties_dialog(foodlib: FoodLib, user: Option<User>, id: Path<IngredientId>) -> MResponse {
+async fn properties_dialog(
+    foodlib: FoodLib,
+    user: Option<User>,
+    id: Path<IngredientId>,
+) -> MResponse {
     let props = foodlib.properties().get_ingredient_properties(id.0).await?;
     let ingredient = foodlib.ingredients().get(id.0).await?;
 

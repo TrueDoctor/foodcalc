@@ -5,11 +5,11 @@ use crate::types::ids::{
     EventId, GroupId, IngredientId, IngredientSourceId, ShoppingTourId, StoreId,
 };
 
+use bigdecimal::BigDecimal;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 use std::str::FromStr;
 use std::sync::Arc;
-use bigdecimal::BigDecimal;
 use time::macros::datetime;
 
 #[sqlx::test(fixtures("minimal", "complex_events"))]

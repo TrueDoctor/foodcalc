@@ -1,10 +1,9 @@
-use bigdecimal::BigDecimal;
 use crate::types::ids::{
-    EventId, FoodPrepId, GroupId, IngredientId, IngredientSourceId, InventoryId, PlaceId, RecipeId, ShoppingTourId,
-    StoreId,
+    EventId, FoodPrepId, GroupId, IngredientId, IngredientSourceId, InventoryId, PlaceId, RecipeId,
+    ShoppingTourId, StoreId,
 };
+use bigdecimal::BigDecimal;
 
-use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
 /// A physical location/place where meals are served
@@ -34,29 +33,11 @@ pub struct NewEvent {
     pub group_id: GroupId,
 }
 
-/// Aggregated event row for list views: adds the planner-relevant totals
-/// (meal count, ingredient cost, time span) to the plain event fields.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct EventSummary {
-    pub id: EventId,
-    pub name: String,
-    pub comment: Option<String>,
-    pub budget: Option<BigDecimal>,
-    pub group_id: GroupId,
-    pub meal_count: i64,
-    pub total_cost: BigDecimal,
-    #[serde(with = "time::serde::rfc3339::option")]
-    pub first_meal: Option<OffsetDateTime>,
-    #[serde(with = "time::serde::rfc3339::option")]
-    pub last_meal: Option<OffsetDateTime>,
-}
-
 /// A scheduled shopping trip for an event
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ShoppingTour {
     pub id: ShoppingTourId,
     pub event_id: EventId,
-    #[serde(with = "time::serde::rfc3339")]
     pub tour_date: OffsetDateTime,
     pub store_id: StoreId,
     pub store_name: Option<String>,
@@ -76,11 +57,8 @@ pub struct FoodPrep {
     pub id: FoodPrepId,
     pub event_id: EventId,
     pub recipe_id: RecipeId,
-    #[serde(with = "time::serde::rfc3339")]
     pub prep_date: OffsetDateTime,
-    #[serde(with = "time::serde::rfc3339::option")]
     pub use_from: Option<OffsetDateTime>,
-    #[serde(with = "time::serde::rfc3339")]
     pub use_until: OffsetDateTime,
 }
 
@@ -156,4 +134,3 @@ pub struct EventInventory {
     pub event_id: EventId,
     pub inventory_id: InventoryId,
 }
-
