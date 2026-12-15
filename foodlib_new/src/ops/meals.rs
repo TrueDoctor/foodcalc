@@ -1,3 +1,4 @@
+use crate::types::decimal::Amount;
 use crate::{
     entities::meal::*,
     error::{Error, Result},
@@ -184,7 +185,7 @@ impl MealOps {
         place_id: i32,
         start_time: OffsetDateTime,
         end_time: OffsetDateTime,
-        energy: BigDecimal,
+        energy: Amount,
         servings: i32,
         comment: Option<String>,
     ) -> Result<()> {
@@ -205,7 +206,7 @@ impl MealOps {
             place_id,
             start_time,
             end_time,
-            energy,
+            energy.0,
             servings,
             comment,
             meal_id
@@ -233,7 +234,7 @@ impl MealOps {
         place_id: i32,
         start_time: OffsetDateTime,
         end_time: OffsetDateTime,
-        energy: BigDecimal,
+        energy: Amount,
         servings: i32,
         comment: Option<String>,
     ) -> Result<()> {
@@ -247,7 +248,7 @@ impl MealOps {
             place_id,
             start_time,
             end_time,
-            energy,
+            energy.0,
             servings,
             comment,
         )
@@ -398,7 +399,7 @@ impl MealOps {
                 meal.recipe_id,
                 meal.place_id,
                 meal.comment,
-                meal.energy,
+                meal.energy.0,
                 meal.servings,
                 meal.start_time,
                 meal.end_time

@@ -1,10 +1,13 @@
+use super::MResponse;
+use crate::frontend::{icons, move_group};
 use crate::FoodLib;
+use crate::MyAppState;
 use axum::{
     extract::{Form, Path, Query},
     http::HeaderMap,
     routing::{get, post, put},
 };
-use bigdecimal::BigDecimal;
+use foodlib_new::types::decimal::Amount;
 use foodlib_new::{
     auth_context::AuthCtx,
     ingredient::Ingredient,
@@ -12,10 +15,6 @@ use foodlib_new::{
 };
 use maud::{html, Markup};
 use serde::Deserialize;
-
-use super::MResponse;
-use crate::frontend::{icons, move_group};
-use crate::MyAppState;
 
 pub(crate) fn inventories_router() -> axum::Router<MyAppState> {
     axum::Router::new()
@@ -474,7 +473,7 @@ async fn delete_inventory(foodlib: FoodLib, ctx: AuthCtx, Path(id): Path<i32>) -
 #[derive(Deserialize)]
 struct AddItemForm {
     ingredient_id: i32,
-    amount: BigDecimal,
+    amount: Amount,
 }
 
 async fn add_item(
@@ -507,7 +506,7 @@ async fn add_item(
 
 #[derive(Deserialize)]
 struct UpdateAmountForm {
-    amount: BigDecimal,
+    amount: Amount,
 }
 
 async fn update_item_amount(
@@ -572,7 +571,7 @@ async fn move_item(
     let merged_amount = dest_items
         .iter()
         .find(|x| x.ingredient_id == ingredient_id)
-        .map(|x| x.amount.clone() + amount_to_move.clone())
+        .map(|x| x.amount.clone() + &amount_to_move)
         .unwrap_or(amount_to_move);
 
     let dest_has = dest_items.iter().any(|x| x.ingredient_id == ingredient_id);

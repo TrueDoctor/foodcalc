@@ -107,7 +107,7 @@ impl InventoryOps {
             "#,
             item.inventory_id,
             item.ingredient_id,
-            item.amount
+            item.amount.0
         )
         .fetch_one(&*self.pool)
         .await?;
@@ -124,7 +124,7 @@ impl InventoryOps {
             WHERE inventory_id = $2 AND ingredient_id = $3
             RETURNING inventory_id, ingredient_id, amount
             "#,
-            item.amount,
+            item.amount.0,
             item.inventory_id,
             item.ingredient_id
         )
