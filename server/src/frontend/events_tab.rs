@@ -1,10 +1,10 @@
 use crate::FoodLib;
 use axum::extract::{Form, Path};
 use foodlib_new::auth_context::AuthCtx;
+use foodlib_new::types::decimal::Money;
 use foodlib_new::user::User;
 use maud::{html, Markup};
 use serde::Deserialize;
-use foodlib_new::types::decimal::Money;
 
 mod event_detail_tab;
 

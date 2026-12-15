@@ -3,6 +3,7 @@ use axum::{
     extract::{Form, Path, State},
     routing::{delete, get, post},
 };
+use foodlib_new::types::decimal::{Amount, Money};
 use foodlib_new::{
     auth_context::AuthCtx,
     error::{Error, Result},
@@ -13,7 +14,6 @@ use maud::{html, Markup};
 use num::FromPrimitive;
 use serde::Deserialize;
 use time::macros::format_description;
-use foodlib_new::types::decimal::{Money, Amount};
 
 mod event_edit_meal_tab;
 mod food_prep;

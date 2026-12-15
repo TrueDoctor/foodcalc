@@ -127,8 +127,8 @@ impl UserOps {
         }
 
         sqlx::query!(r#"DELETE FROM user_groups WHERE user_id = $1"#, id)
-        .execute(&mut *tx)
-        .await?;
+            .execute(&mut *tx)
+            .await?;
 
         if let Some(group_id) = personal_group_id {
             sqlx::query!(r#"DELETE FROM groups WHERE id = $1"#, group_id)
@@ -257,7 +257,6 @@ impl UserOps {
 
     pub async fn add_user_to_group(&self, user_id: i64, group_id: i32) -> Result<()> {
         sqlx::query!(
-
             r#"INSERT INTO user_groups (user_id, group_id) VALUES ($1, $2) ON CONFLICT DO NOTHING"#,
             user_id,
             group_id
@@ -336,7 +335,6 @@ impl UserOps {
     pub async fn get_all_groups(&self) -> Result<Vec<Group>> {
         let rows = sqlx::query_as!(
             Group,
-
             r#"SELECT id, name, is_personal FROM groups ORDER BY is_personal DESC, name"#
         )
         .fetch_all(&*self.pool)
@@ -346,27 +344,12 @@ impl UserOps {
     }
 
     pub async fn delete_group(&self, id: i32) -> Result<()> {
-
-        sqlx::query!(
-            r#"
-            DELETE FROM user_groups
-               WHERE group_id = $1
-           "#,
-            id
-        )
-        .execute(&*self.pool)
-        .await?;
-
-        sqlx::query!(
-            r#"
-            DELETE FROM groups
-            WHERE id = $1
-            "#,
-            id)
-        .execute(&*self.pool)
-        .await?;
-
-
+        sqlx::query!(r#"DELETE FROM user_groups WHERE group_id = $1"#, id)
+            .execute(&*self.pool)
+            .await?;
+        sqlx::query!(r#"DELETE FROM groups WHERE id = $1"#, id)
+            .execute(&*self.pool)
+            .await?;
         Ok(())
     }
 }

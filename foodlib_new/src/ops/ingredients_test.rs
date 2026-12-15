@@ -1,6 +1,6 @@
-use std::str::FromStr;
 use crate::types::decimal::{Amount, Money};
 use pretty_assertions::assert_eq;
+use std::str::FromStr;
 
 use crate::{entities::ingredient::*, error::Error, ops::ingredients::IngredientOps};
 

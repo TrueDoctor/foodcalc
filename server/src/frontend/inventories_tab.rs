@@ -7,6 +7,7 @@ use axum::{
     http::HeaderMap,
     routing::{get, post, put},
 };
+use foodlib_new::types::decimal::Amount;
 use foodlib_new::{
     auth_context::AuthCtx,
     ingredient::Ingredient,
@@ -14,7 +15,6 @@ use foodlib_new::{
 };
 use maud::{html, Markup};
 use serde::Deserialize;
-use foodlib_new::types::decimal::Amount;
 
 pub(crate) fn inventories_router() -> axum::Router<MyAppState> {
     axum::Router::new()

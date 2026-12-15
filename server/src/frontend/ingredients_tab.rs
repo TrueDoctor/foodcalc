@@ -1,4 +1,7 @@
+use super::{IResponse, MResponse};
+use crate::frontend::{icons, move_group, LOGIN_URL};
 use crate::FoodLib;
+use crate::MyAppState;
 use axum::extract::{Form, Path, Query};
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
@@ -7,6 +10,7 @@ use bigdecimal::BigDecimal;
 use foodlib_new::auth::AuthBackend;
 use foodlib_new::auth_context::AuthCtx;
 use foodlib_new::ingredient::IngredientWithSource;
+use foodlib_new::types::decimal::{Amount, Money};
 use foodlib_new::user::User;
 use foodlib_new::{
     error::Error,
@@ -15,10 +19,6 @@ use foodlib_new::{
 };
 use maud::{html, Markup};
 use serde::Deserialize;
-use foodlib_new::types::decimal::{Amount, Money};
-use super::{IResponse, MResponse};
-use crate::frontend::{icons, move_group, LOGIN_URL};
-use crate::MyAppState;
 
 pub(crate) fn ingredients_router() -> axum::Router<MyAppState> {
     axum::Router::new()

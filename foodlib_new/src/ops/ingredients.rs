@@ -1,6 +1,6 @@
 // foodlib_new/src/ops/ingredients.rs
 
-use crate::{entities::ingredient::*, error::Result, recipe::Recipe,  Error};
+use crate::{entities::ingredient::*, error::Result, recipe::Recipe, Error};
 use sqlx::PgPool;
 use std::sync::Arc;
 
@@ -165,8 +165,8 @@ impl IngredientOps {
 
         // Finally delete the ingredient
         sqlx::query!(r#"DELETE FROM ingredients WHERE ingredient_id = $1"#, id)
-        .execute(&mut *tx)
-        .await?;
+            .execute(&mut *tx)
+            .await?;
 
         tx.commit().await?;
         Ok(())

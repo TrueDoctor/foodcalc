@@ -4,6 +4,7 @@ use axum::{
     routing::{delete, get, post},
 };
 use bigdecimal::BigDecimal;
+use foodlib_new::types::decimal::Amount;
 use foodlib_new::{auth_context::AuthCtx, error::Result, inventory::InventoryItemWithName};
 use foodlib_new::{
     event::{ShoppingListItem, ShoppingTour},
@@ -12,7 +13,6 @@ use foodlib_new::{
 use maud::{html, Markup};
 use serde::Deserialize;
 use time::{macros::format_description, OffsetDateTime};
-use foodlib_new::types::decimal::Amount;
 
 use crate::{
     frontend::{events_tab::event_detail_tab, IResponse, MResponse},
@@ -375,10 +375,7 @@ fn get_inventory_amount(item: &ShoppingListItem, inventory: &[InventoryItemWithN
     get_inventory_amount_by_id(item.ingredient_id, inventory)
 }
 
-fn get_inventory_amount_by_id(
-    ingredient_id: i32,
-    inventory: &[InventoryItemWithName],
-) -> Amount {
+fn get_inventory_amount_by_id(ingredient_id: i32, inventory: &[InventoryItemWithName]) -> Amount {
     inventory
         .iter()
         .filter(|i| i.ingredient_id == ingredient_id)

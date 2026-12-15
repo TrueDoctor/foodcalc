@@ -267,28 +267,24 @@ async fn test_update_recipe_entries(pool: PgPool) {
         },
         RecipeIngredient {
             recipe_id: 1,
-            ingredient_id: 4, // Olive Oil
-            amount: BigDecimal::from(30),   // 30mL
-            unit_id: 3,             // milliliters
+            ingredient_id: 4,             // Olive Oil
+            amount: BigDecimal::from(30), // 30mL
+            unit_id: 3,                   // milliliters
             name: None,
         },
     ];
 
     let meta_ingredients = vec![RecipeMetaIngredient {
         parent_id: 1,
-        child_id: 3,                        // Tomato Sauce
+        child_id: 3,                                  // Tomato Sauce
         weight: BigDecimal::from_str("0.4").unwrap(), // 400g
         name: None,
     }];
 
     // Update recipe entries
-    ops.update_recipe_entries(
-        1,
-        regular_ingredients.clone(),
-        meta_ingredients.clone(),
-    )
-    .await
-    .expect("Failed to update recipe entries");
+    ops.update_recipe_entries(1, regular_ingredients.clone(), meta_ingredients.clone())
+        .await
+        .expect("Failed to update recipe entries");
 
     // Verify regular ingredients
     let ingredients = ops

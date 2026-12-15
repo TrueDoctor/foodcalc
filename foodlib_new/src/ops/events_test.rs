@@ -2,7 +2,7 @@ use crate::entities::event::*;
 use crate::error::Error;
 use crate::ops::events::EventOps;
 
-use crate::types::decimal::{Money};
+use crate::types::decimal::Money;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 use std::str::FromStr;

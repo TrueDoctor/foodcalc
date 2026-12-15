@@ -1,4 +1,4 @@
-use crate::types::decimal::{Amount};
+use crate::types::decimal::Amount;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

@@ -1,9 +1,9 @@
+use crate::types::decimal::Amount;
 use crate::{
     entities::meal::*,
     error::{Error, Result},
 };
 use bigdecimal::BigDecimal;
-use crate::types::decimal::{Amount};
 use sqlx::PgPool;
 use std::sync::Arc;
 use time::OffsetDateTime;

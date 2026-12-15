@@ -1,9 +1,9 @@
 use crate::entities::event::*;
 use crate::error::{Error, Result};
+use crate::types::decimal::{Amount, Money};
 use sqlx::PgPool;
 use std::sync::Arc;
 use time::OffsetDateTime;
-use crate::types::decimal::{Amount, Money};
 
 /// Operations for managing events and their associated data
 pub struct EventOps {
@@ -20,14 +20,14 @@ impl EventOps {
         let record = sqlx::query_as!(
             Event,
             r#"
-        INSERT INTO events (event_name, comment, budget, group_id)
-        VALUES ($1, $2, $3, $4)
-        RETURNING
-            event_id as id,
-            event_name as name,
-            comment,
-            budget as "budget: Money",
-            group_id
+            INSERT INTO events (event_name, comment, budget, group_id)
+            VALUES ($1, $2, $3, $4)
+            RETURNING
+                event_id as id,
+                event_name as name,
+                comment,
+                budget as "budget: Money",
+                group_id
         "#,
             event.name,
             event.comment,
@@ -116,12 +116,9 @@ impl EventOps {
             .execute(&mut *tx)
             .await?;
 
-        sqlx::query!(
-            "DELETE FROM event_source_overrides WHERE event_id = $1",
-            id
-        )
-        .execute(&mut *tx)
-        .await?;
+        sqlx::query!("DELETE FROM event_source_overrides WHERE event_id = $1", id)
+            .execute(&mut *tx)
+            .await?;
 
         sqlx::query!("DELETE FROM shopping_tours WHERE event_id = $1", id)
             .execute(&mut *tx)
@@ -131,12 +128,9 @@ impl EventOps {
             .execute(&mut *tx)
             .await?;
 
-        sqlx::query!(
-            "DELETE FROM event_inventories WHERE event_id = $1",
-            id
-        )
-        .execute(&mut *tx)
-        .await?;
+        sqlx::query!("DELETE FROM event_inventories WHERE event_id = $1", id)
+            .execute(&mut *tx)
+            .await?;
 
         // Finally delete the event
         let result = sqlx::query!("DELETE FROM events WHERE event_id = $1", id)
@@ -953,7 +947,7 @@ impl EventOps {
     pub async fn remove_inventory(&self, event_id: i32, inventory_id: i32) -> Result<()> {
         let result = sqlx::query!(
             r#"
-            DELETE FROM event_inventories
+            DELETE FROM event_inventories 
             WHERE event_id = $1 AND inventory_id = $2
             "#,
             event_id,

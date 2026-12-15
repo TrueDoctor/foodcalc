@@ -1,8 +1,8 @@
 // inventories_test.rs
 
+use crate::types::decimal::Amount;
 use crate::{entities::inventory::*, error::Error, ops::inventories::InventoryOps};
 use pretty_assertions::assert_eq;
-use crate::types::decimal::{Amount};
 
 #[sqlx::test(fixtures("../fixtures/minimal.sql"))]
 async fn test_create_inventory(pool: sqlx::PgPool) {

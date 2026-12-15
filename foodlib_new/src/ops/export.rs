@@ -2,7 +2,7 @@ use crate::entities::allergen::DietaryFlags;
 use crate::entities::property::Property;
 use crate::entities::recipe::{RecipeStep, SubRecipe};
 use crate::error::{Error, Result};
-use crate::types::decimal::{Amount};
+use crate::types::decimal::Amount;
 use bigdecimal::ToPrimitive;
 use sqlx::PgPool;
 use std::collections::HashSet;
@@ -325,11 +325,7 @@ impl ExportOps {
         self.fetch_subrecipes(recipe_id, &weight).await
     }
 
-    async fn calc_energy_to_weight(
-        &self,
-        recipe_id: i32,
-        energy: Amount,
-    ) -> Result<Amount> {
+    async fn calc_energy_to_weight(&self, recipe_id: i32, energy: Amount) -> Result<Amount> {
         let recipe_stats = sqlx::query!(
             r#"SELECT weight as "weight: Amount", energy  as "energy: Amount"
                 FROM recipe_stats
