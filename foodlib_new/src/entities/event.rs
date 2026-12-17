@@ -3,6 +3,7 @@ use crate::types::ids::{
     ShoppingTourId, StoreId,
 };
 use bigdecimal::BigDecimal;
+use serde::{Deserialize, Serialize};
 
 use time::OffsetDateTime;
 
