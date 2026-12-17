@@ -8,8 +8,7 @@ use crate::{entities::store::*, error::Error, ops::stores::StoreOps};
 async fn test_create_store(pool: sqlx::PgPool) {
     let ops = StoreOps::new(pool.into());
 
-    let store = Store {
-        id: -1,
+    let store = NewStore {
         name: "Test Store".to_string(),
     };
 
@@ -52,8 +51,7 @@ async fn test_update_store(pool: sqlx::PgPool) {
 
     // Create a test store to update
     let store = ops
-        .create(Store {
-            id: -1,
+        .create(NewStore {
             name: "Test Store".to_string(),
         })
         .await
@@ -80,8 +78,7 @@ async fn test_delete_store(pool: sqlx::PgPool) {
 
     // Create temporary store to delete
     let store = ops
-        .create(Store {
-            id: -1,
+        .create(NewStore {
             name: "To Delete".to_string(),
         })
         .await

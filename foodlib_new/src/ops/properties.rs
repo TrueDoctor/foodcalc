@@ -18,7 +18,7 @@ impl PropertyOps {
         Self { pool }
     }
 
-    pub async fn create(&self, property: Property) -> Result<Property> {
+    pub async fn create(&self, property: NewProperty) -> Result<Property> {
         let row = sqlx::query_as!(
             Property,
             r#"

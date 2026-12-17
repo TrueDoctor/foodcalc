@@ -6,7 +6,7 @@ use axum::{
 use bigdecimal::BigDecimal;
 use foodlib_new::{auth_context::AuthCtx, error::Result, inventory::InventoryItemWithName};
 use foodlib_new::{
-    event::{ShoppingListItem, ShoppingTour},
+    event::{NewShoppingTour, ShoppingListItem, ShoppingTour},
     inventory::InventoryItem,
 };
 use maud::{html, Markup};
@@ -23,7 +23,7 @@ pub(crate) fn shopping_tour_router() -> axum::Router<MyAppState> {
     axum::Router::new()
         .route("/add/{event_id}", get(add_shopping_tour))
         .route("/create_inline/{event_id}", post(create_inline))
-        .route("/edit/{event_id}/{tour_id}", get(shopping_tour_form))
+        .route("/edit/{event_id}/{tour_id}", get(edit_shopping_tour))
         .route("/save", post(save_tour))
         .route("/export/{tour_id}/plain", get(export_plain))
         .route("/export/{tour_id}/metro", get(export_metro))
@@ -51,12 +51,23 @@ struct ToggleForm {
 }
 
 async fn add_shopping_tour(
-    state: State<MyAppState>,
+    State(state): State<MyAppState>,
     ctx: AuthCtx,
     Path(event_id): Path<i32>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
-    shopping_tour_form(state, ctx, Path((event_id, -1))).await
+    shopping_tour_form(&state, event_id, None).await
+}
+
+async fn edit_shopping_tour(
+    State(state): State<MyAppState>,
+    ctx: AuthCtx,
+    Path((event_id, tour_id)): Path<(i32, i32)>,
+) -> MResponse {
+    ctx.assert_can_edit_event(event_id).await?;
+    ctx.assert_can_edit_shopping_tour(tour_id).await?;
+    let tour = state.events().get_shopping_tour(tour_id).await?;
+    shopping_tour_form(&state, event_id, Some(tour)).await
 }
 #[derive(Deserialize)]
 struct InlineTourForm {
@@ -74,12 +85,10 @@ async fn create_inline(
     let tour_date = parse_datetime_local(&form.date)?;
     foodlib
         .events()
-        .add_shopping_tour(ShoppingTour {
-            id: -1,
+        .add_shopping_tour(NewShoppingTour {
             event_id,
             tour_date,
             store_id: form.store_id,
-            store_name: None,
         })
         .await?;
     event_detail_tab::event_form(foodlib, ctx, Path(event_id)).await
@@ -113,44 +122,30 @@ async fn delete_shopping_tour(
     Ok(html! {})
 }
 
+/// Renders the add form when `tour` is `None`. An existing tour additionally
+/// shows its inventories and shopping list.
 async fn shopping_tour_form(
-    State(state): State<MyAppState>,
-    ctx: AuthCtx,
-    Path((event_id, tour_id)): Path<(i32, i32)>,
+    state: &MyAppState,
+    event_id: i32,
+    tour: Option<ShoppingTour>,
 ) -> MResponse {
-    ctx.assert_can_edit_event(event_id).await?;
-    if tour_id > 0 {
-        ctx.assert_can_edit_shopping_tour(tour_id).await?;
-    }
     let stores = state.stores().list().await?;
     let inventories = state.inventories().list().await?;
 
-    let mut default_tour = ShoppingTour {
-        event_id,
-        id: -1,
-        tour_date: OffsetDateTime::now_utc(),
-        store_id: 0,
-        store_name: None,
-    };
-
-    if tour_id != -1 {
-        default_tour = state.events().get_shopping_tour(tour_id).await?;
-    }
-
-    // If tour_id is provided, get existing tour data. `default_tour` was already
-    // loaded by `get_shopping_tour(tour_id)` above, so reuse it directly.
-    let (tour, event_inventories, shopping_list) = if tour_id > 0 {
-        (
-            default_tour,
+    let tour_id = tour.as_ref().map(|t| t.id);
+    let store_id = tour.as_ref().map(|t| t.store_id);
+    let tour_date = tour
+        .as_ref()
+        .map_or_else(OffsetDateTime::now_utc, |t| t.tour_date);
+    let (event_inventories, shopping_list) = match tour_id {
+        Some(tour_id) => (
             state.events().get_inventories(event_id).await?,
             state.events().get_shopping_list(tour_id).await?,
-        )
-    } else {
-        (default_tour, vec![], vec![])
+        ),
+        None => (vec![], vec![]),
     };
-    let tour_id = if tour_id < 0 { None } else { Some(tour_id) };
 
-    let inventory_items = inventory_items(tour_id, &event_inventories, &state).await;
+    let inventory_items = inventory_items(tour_id, &event_inventories, state).await;
 
     Ok(html! {
         div class="flex-col space-y-4 w-full" {
@@ -167,14 +162,16 @@ async fn shopping_tour_form(
                 // Form section - takes full width on mobile, half on desktop
                 form class="w-full lg:w-1/2 space-y-4" hx-post="/events/edit/shopping_tours/save" hx-target="#content" {
                     input type="hidden" name="event_id" value=(event_id);
-                    input type="hidden" name="tour_id" value=(tour_id.unwrap_or(-1));
+                    @if let Some(tour_id) = tour_id {
+                        input type="hidden" name="tour_id" value=(tour_id);
+                    }
 
                     div class="flex flex-col space-y-2" {
                         label for="store_id" { "Store" }
                         select name="store_id" class="text" required {
                             @for store in stores {
                                 option value=(store.id)
-                                    selected[store.id == tour.store_id] {
+                                    selected[Some(store.id) == store_id] {
                                     (store.name)
                                 }
                             }
@@ -186,14 +183,14 @@ async fn shopping_tour_form(
                         input type="datetime-local"
                             name="date"
                             class="text"
-                            value= (tour.tour_date
+                            value= (tour_date
                                 .format(format_description!("[year]-[month]-[day]T[hour]:[minute]"))
                                 .unwrap())
                             required;
                     }
 
                     div class="flex flex-col space-y-2" {
-                        @if tour_id.is_some() {
+                        @if let Some(tour_id) = tour_id {
                             label { "Use Inventories" }
                             div class="space-y-1" {
                                 @for inventory in inventories {
@@ -203,7 +200,7 @@ async fn shopping_tour_form(
                                             checked[event_inventories.iter().any(|inv| inv.inventory_id == inventory.id)]
                                             hx-post=(format!("/events/edit/shopping_tours/toggle_inventory/{}/{}", event_id, inventory.id))
                                             hx-target="#content"
-                                            hx-vals=(format!("{{\"checked\": {}, \"tour_id\": {}}}", !event_inventories.iter().any(|inv| inv.inventory_id == inventory.id), tour_id.unwrap_or_default()));
+                                            hx-vals=(format!("{{\"checked\": {}, \"tour_id\": {}}}", !event_inventories.iter().any(|inv| inv.inventory_id == inventory.id), tour_id));
                                         span { (inventory.name) }
                                     }
                                 }
@@ -227,22 +224,22 @@ async fn shopping_tour_form(
                 }
 
                 // Shopping list section - takes full width on mobile, half on desktop
-                @if !shopping_list.is_empty() {
+                @if let Some(tour_id) = tour_id.filter(|_| !shopping_list.is_empty()) {
                     div class="w-full lg:w-1/2 space-y-4" {
                         // Action buttons in a grid on mobile, row on desktop
                         div class="grid grid-cols-2 lg:flex gap-2 mb-4" {
                             a class="btn btn-primary text-center"
-                                href=(format!("/events/edit/shopping_tours/export/{}/plain", tour_id.unwrap()))
+                                href=(format!("/events/edit/shopping_tours/export/{}/plain", tour_id))
                                 target="_blank" {
                                 "Export Plain"
                             }
                             a class="btn btn-primary text-center"
-                                href=(format!("/events/edit/shopping_tours/export/{}/metro", tour_id.unwrap()))
+                                href=(format!("/events/edit/shopping_tours/export/{}/metro", tour_id))
                                 target="_blank" {
                                 "Export Metro"
                             }
                             button class="btn btn-cancel col-span-2 lg:col-span-1"
-                                hx-get=(format!("/events/edit/shopping_tours/confirm_update/{}", tour_id.unwrap()))
+                                hx-get=(format!("/events/edit/shopping_tours/confirm_update/{}", tour_id))
                                 hx-target="closest div" {
                                 "Update Inventory"
                             }
@@ -307,9 +304,7 @@ async fn inventory_items(
 async fn save_tour(foodlib: FoodLib, ctx: AuthCtx, Form(form): Form<TourForm>) -> MResponse {
     ctx.assert_can_edit_event(form.event_id).await?;
     if let Some(tour_id) = form.tour_id {
-        if tour_id > 0 {
-            ctx.assert_can_edit_shopping_tour(tour_id).await?;
-        }
+        ctx.assert_can_edit_shopping_tour(tour_id).await?;
     }
     // Parse the date
     let primitive_date = time::PrimitiveDateTime::parse(
@@ -321,7 +316,7 @@ async fn save_tour(foodlib: FoodLib, ctx: AuthCtx, Form(form): Form<TourForm>) -
 
     // Create or update tour
     let result = match form.tour_id {
-        Some(tour_id) if tour_id > 0 => {
+        Some(tour_id) => {
             foodlib
                 .events()
                 .update_shopping_tour(foodlib_new::event::ShoppingTour {
@@ -333,15 +328,13 @@ async fn save_tour(foodlib: FoodLib, ctx: AuthCtx, Form(form): Form<TourForm>) -
                 })
                 .await
         }
-        _ => {
+        None => {
             foodlib
                 .events()
-                .add_shopping_tour(foodlib_new::event::ShoppingTour {
-                    id: -1,
+                .add_shopping_tour(NewShoppingTour {
                     event_id: form.event_id,
                     tour_date,
                     store_id: form.store_id,
-                    store_name: None,
                 })
                 .await
         }
@@ -607,7 +600,7 @@ async fn toggle_inventory(
             .await?;
     };
 
-    shopping_tour_form(State(state), ctx, Path((event_id, form.tour_id))).await
+    edit_shopping_tour(State(state), ctx, Path((event_id, form.tour_id))).await
 }
 
 async fn update_inventory(foodlib: FoodLib, ctx: AuthCtx, Path(tour_id): Path<i32>) -> MResponse {

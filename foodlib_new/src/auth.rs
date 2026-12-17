@@ -8,7 +8,7 @@ use sqlx::postgres::PgPool;
 use std::sync::Arc;
 use time::OffsetDateTime;
 
-use crate::entities::user::User;
+use crate::entities::user::{NewUser, User};
 use crate::error::{Error, Result};
 use crate::ops::users::UserOps;
 
@@ -133,8 +133,7 @@ pub async fn register(
 ) -> Result<User> {
     backend
         .user_ops
-        .create_user_with_personal_group(User {
-            id: -1,
+        .create_user_with_personal_group(NewUser {
             username: credentials.username,
             email,
             password_hash: bcrypt::hash(&credentials.password, 12).unwrap(),

@@ -7,6 +7,12 @@ pub struct Unit {
     pub name: String,
 }
 
+/// A unit that has not been inserted yet.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct NewUnit {
+    pub name: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UnitConversion {
     pub from_unit: i32,

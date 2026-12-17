@@ -225,31 +225,20 @@ impl MealOps {
     }
 
     /// Add a new meal.
-    #[allow(clippy::too_many_arguments)]
-    pub async fn add_meal(
-        &self,
-        event_id: i32,
-        recipe_id: i32,
-        place_id: i32,
-        start_time: OffsetDateTime,
-        end_time: OffsetDateTime,
-        energy: BigDecimal,
-        servings: i32,
-        comment: Option<String>,
-    ) -> Result<()> {
+    pub async fn add_meal(&self, meal: NewMeal) -> Result<()> {
         sqlx::query!(
             r#"
                 INSERT INTO event_meals (event_id, recipe_id, place_id, start_time, end_time, energy_per_serving, servings, comment)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
             "#,
-            event_id,
-            recipe_id,
-            place_id,
-            start_time,
-            end_time,
-            energy,
-            servings,
-            comment,
+            meal.event_id,
+            meal.recipe_id,
+            meal.place_id,
+            meal.start_time,
+            meal.end_time,
+            meal.energy,
+            meal.servings,
+            meal.comment,
         )
         .execute(&*self.pool)
         .await?
@@ -376,25 +365,30 @@ impl MealOps {
         Ok(ingredients)
     }
 
-    /// Update the meals for a given event.
+    /// Replaces all meals of an event. Every meal must belong to `event_id`.
     pub async fn update_event_meals(
         &self,
         event_id: i32,
-        meals: impl Iterator<Item = Meal>,
+        meals: impl Iterator<Item = NewMeal>,
     ) -> Result<()> {
+        let meals: Vec<NewMeal> = meals.collect();
+        if meals.iter().any(|m| m.event_id != event_id) {
+            return Err(Error::Validation {
+                message: format!("All meals must belong to event {event_id}"),
+            });
+        }
         let mut transaction = self.pool.begin().await?;
 
         async fn insert_meal<'a>(
             executor: impl sqlx::Executor<'a, Database = sqlx::Postgres>,
-            event_id: i32,
-            meal: Meal,
+            meal: NewMeal,
         ) -> sqlx::Result<()> {
             sqlx::query!(
                 r#"
                     INSERT INTO event_meals (event_id, recipe_id, place_id, comment, energy_per_serving, servings, start_time, end_time)
                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                 "#,
-                event_id,
+                meal.event_id,
                 meal.recipe_id,
                 meal.place_id,
                 meal.comment,
@@ -424,7 +418,7 @@ impl MealOps {
         log::debug!("Deleted {} event_meals", count);
 
         for meal in meals {
-            insert_meal(&mut *transaction, event_id, meal).await?;
+            insert_meal(&mut *transaction, meal).await?;
         }
 
         transaction.commit().await?;

@@ -87,4 +87,19 @@ async fn static_timeline() -> impl IntoResponse {
 pub type MResponse = foodlib_new::Result<Markup>;
 pub type IResponse = foodlib_new::Result<Response>;
 
+/// Deserializes an empty form value (`ingredient_id=`) as `None` instead of
+/// failing to parse it. Use with `#[serde(default, deserialize_with = ...)]`.
+pub(crate) fn empty_as_none<'de, D, T>(de: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: std::str::FromStr,
+    T::Err: std::fmt::Display,
+{
+    let value: Option<String> = serde::Deserialize::deserialize(de)?;
+    match value.as_deref().map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(s) => s.parse().map(Some).map_err(serde::de::Error::custom),
+    }
+}
+
 pub use foodlib_new::error::redirect_html_error as html_error;

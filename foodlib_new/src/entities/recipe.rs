@@ -14,6 +14,15 @@ pub struct Recipe {
     pub weighed_in: bool,
 }
 
+/// A recipe that has not been inserted yet. New recipes start out not
+/// weighed in.
+#[derive(Debug, Clone)]
+pub struct NewRecipe {
+    pub name: String,
+    pub comment: Option<String>,
+    pub group_id: i32,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecipeIngredient {
     pub recipe_id: i32,
@@ -32,6 +41,17 @@ pub struct RecipeStep {
     pub description: String,
     pub fixed_duration: PgInterval,  // duration in seconds
     pub duration_per_kg: PgInterval, // duration in seconds per kg
+}
+
+/// A recipe step that has not been inserted yet.
+#[derive(Debug, Clone)]
+pub struct NewRecipeStep {
+    pub recipe_id: i32,
+    pub order: f64,
+    pub name: String,
+    pub description: String,
+    pub fixed_duration: PgInterval,
+    pub duration_per_kg: PgInterval,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

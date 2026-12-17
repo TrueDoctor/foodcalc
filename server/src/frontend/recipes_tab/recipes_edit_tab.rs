@@ -6,7 +6,7 @@ use axum::{
 use bigdecimal::BigDecimal;
 use foodlib_new::{
     auth_context::AuthCtx,
-    recipe::{RecipeIngredient, RecipeMetaIngredient, RecipeStep},
+    recipe::{NewRecipeStep, RecipeIngredient, RecipeMetaIngredient, RecipeStep},
     unit::Unit,
 };
 use maud::{html, Markup};
@@ -134,20 +134,21 @@ pub async fn handle_name_change(
 ) -> Result<(), foodlib_new::Error> {
     ctx.assert_can_edit_recipe(data.recipe_id).await?;
     let current = foodlib.recipes().get(data.recipe_id).await?;
-    if current.group_id != data.group_id {
+    let current_group_id = current.group_id;
+    if current_group_id != data.group_id {
         move_group::assert_can_move_to(&ctx, data.group_id)?;
     }
+    // The group is moved separately below; `update` doesn't touch group_id.
     foodlib
         .recipes()
         .update(foodlib_new::recipe::Recipe {
-            id: data.recipe_id,
             name: data.name,
             comment: Some(data.comment),
-            group_id: -1, // Placeholder; ops-level update ignores group_id
             weighed_in: data.weighed_in,
+            ..current
         })
         .await?;
-    if current.group_id != data.group_id {
+    if current_group_id != data.group_id {
         foodlib
             .recipes()
             .set_group(data.recipe_id, data.group_id)
@@ -266,10 +267,20 @@ pub async fn handle_step_delete(
     recipe_edit_view(foodlib, ctx, Path(recipe_id)).await
 }
 
+/// The ingredient is picked by name from a datalist, so the add-row carries no
+/// ingredient id; the handler resolves it.
+#[derive(Deserialize, Debug)]
+pub struct AddIngredientForm {
+    pub recipe_id: i32,
+    pub ingredient_name: String,
+    pub ingredient_amount: BigDecimal,
+    pub ingredient_unit_id: i32,
+}
+
 pub async fn handle_ingredient_add(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Form(mut data): Form<UpdateIngredientHeader>,
+    Form(data): Form<AddIngredientForm>,
 ) -> MResponse {
     ctx.assert_can_edit_recipe(data.recipe_id).await?;
     let ingredient = foodlib
@@ -278,43 +289,84 @@ pub async fn handle_ingredient_add(
         .await?;
 
     let recipe_id = data.recipe_id;
-    data.ingredient_id = ingredient.id;
-    foodlib.recipes().add_ingredient(data.into()).await?;
+    foodlib
+        .recipes()
+        .add_ingredient(RecipeIngredient {
+            recipe_id,
+            ingredient_id: ingredient.id,
+            amount: data.ingredient_amount,
+            unit_id: data.ingredient_unit_id,
+            name: Some(data.ingredient_name),
+        })
+        .await?;
 
     recipe_edit_view(foodlib, ctx, Path(recipe_id)).await
+}
+
+/// Like [`AddIngredientForm`], the subrecipe is resolved by name.
+#[derive(Deserialize, Debug)]
+pub struct AddSubrecipeForm {
+    pub recipe_id: i32,
+    pub subrecipe_name: String,
+    pub subrecipe_amount: BigDecimal,
 }
 
 pub async fn handle_subrecipe_add(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Form(mut data): Form<UpdateSubrecipeHeader>,
+    Form(data): Form<AddSubrecipeForm>,
 ) -> MResponse {
     ctx.assert_can_edit_recipe(data.recipe_id).await?;
     let subrecipe = foodlib.recipes().get_by_name(&data.subrecipe_name).await?;
     let recipe_id = data.recipe_id;
-    data.subrecipe_id = subrecipe.id;
-    foodlib.recipes().add_meta_ingredient(data.into()).await?;
+    foodlib
+        .recipes()
+        .add_meta_ingredient(RecipeMetaIngredient {
+            parent_id: recipe_id,
+            child_id: subrecipe.id,
+            weight: data.subrecipe_amount,
+            name: Some(data.subrecipe_name),
+        })
+        .await?;
 
     recipe_edit_view(foodlib, ctx, Path(recipe_id)).await
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AddRecipeStepForm {
+    pub recipe_id: i32,
+    pub step_name: String,
+    pub step_description: String,
+    pub fixed_duration_minutes: f64,
+    pub duration_per_kg_minutes: f64,
 }
 
 pub async fn handle_step_add(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Form(mut data): Form<UpdateRecipeStepHeader>,
+    Form(data): Form<AddRecipeStepForm>,
 ) -> MResponse {
     ctx.assert_can_edit_recipe(data.recipe_id).await?;
     let recipe_id = data.recipe_id;
     // Order is no longer user-supplied — append after the current max.
     let existing = foodlib.recipes().get_steps(recipe_id).await?;
-    data.step_order = existing.iter().map(|s| s.order).fold(0.0_f64, f64::max) + 1.0;
-    foodlib.recipes().add_step(data.into()).await?;
+    let order = existing.iter().map(|s| s.order).fold(0.0_f64, f64::max) + 1.0;
+    foodlib
+        .recipes()
+        .add_step(NewRecipeStep {
+            recipe_id,
+            order,
+            name: data.step_name,
+            description: data.step_description,
+            fixed_duration: pg_interval_from_minutes(data.fixed_duration_minutes),
+            duration_per_kg: pg_interval_from_minutes(data.duration_per_kg_minutes),
+        })
+        .await?;
     recipe_edit_view(foodlib, ctx, Path(recipe_id)).await
 }
 
-/// First-row inline add for the recipe-ingredients table. Sentinel id -1; the
-/// commit handler looks the ingredient up by name (since users pick from the
-/// datalist) and rewrites the id before insert.
+/// First-row inline add for the recipe-ingredients table. The commit handler
+/// looks the ingredient up by name (since users pick from the datalist).
 fn recipe_ingredient_add_row(
     recipe_id: i32,
     all_ingredients: &[foodlib_new::ingredient::Ingredient],
@@ -324,7 +376,6 @@ fn recipe_ingredient_add_row(
     html! {
         tr id="recipe-ingredient--1" {
             input type="hidden" name="recipe_id" value=(recipe_id);
-            input type="hidden" name="ingredient_id" value="-1";
             datalist id=(list_id) {
                 @for ing in all_ingredients { option value=(ing.name) {} }
             }
@@ -352,14 +403,13 @@ fn recipe_ingredient_add_row(
     }
 }
 
-/// First-row inline add for the recipe-subrecipes table. Sentinel id -1; the
-/// commit handler resolves the subrecipe id by name lookup.
+/// First-row inline add for the recipe-subrecipes table. The commit handler
+/// resolves the subrecipe id by name lookup.
 fn recipe_subrecipe_add_row(recipe_id: i32, all_recipes: &[foodlib_new::recipe::Recipe]) -> Markup {
     let list_id = format!("subrecipe-add-datalist-{}", recipe_id);
     html! {
         tr id="recipe-subrecipe--1" {
             input type="hidden" name="recipe_id" value=(recipe_id);
-            input type="hidden" name="subrecipe_id" value="-1";
             datalist id=(list_id) {
                 @for r in all_recipes {
                     @if r.id != recipe_id { option value=(r.name) {} }
@@ -541,13 +591,11 @@ fn steps_dnd_script(recipe_id: i32) -> Markup {
 }
 
 /// First-row inline add for the steps table. Order is computed server-side
-/// (max existing + 1.0); the form-supplied step_order=0 is ignored.
+/// (max existing + 1.0).
 fn recipe_step_add_row(recipe_id: i32) -> Markup {
     html! {
         tr id="recipe-step--1" class="add-row" {
             input type="hidden" name="recipe_id" value=(recipe_id);
-            input type="hidden" name="step_id" value="-1";
-            input type="hidden" name="step_order" value="0";
             td class="no-label" {}
             td data-label="Name" { input class="text w-full" type="text" name="step_name" placeholder="Name" required="required"; }
             td data-label="Description" { input class="text w-full" type="text" name="step_description" placeholder="Description"; }

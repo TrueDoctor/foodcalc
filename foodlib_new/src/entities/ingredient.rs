@@ -10,6 +10,15 @@ pub struct Ingredient {
     pub group_id: i32,
 }
 
+/// An ingredient that has not been inserted yet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewIngredient {
+    pub name: String,
+    pub energy: BigDecimal,
+    pub comment: Option<String>,
+    pub group_id: i32,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct IngredientWithSource {
     pub id: i32,
@@ -43,6 +52,18 @@ impl From<Ingredient> for IngredientWithSource {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct IngredientSource {
     pub id: i32,
+    pub ingredient_id: i32,
+    pub store_id: i32,
+    pub package_size: BigDecimal,
+    pub unit_id: i32,
+    pub price: BigDecimal,
+    pub url: Option<String>,
+    pub comment: Option<String>,
+}
+
+/// An ingredient source that has not been inserted yet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewIngredientSource {
     pub ingredient_id: i32,
     pub store_id: i32,
     pub package_size: BigDecimal,

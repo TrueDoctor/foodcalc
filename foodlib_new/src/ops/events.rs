@@ -16,7 +16,7 @@ impl EventOps {
     }
 
     /// Creates a new event
-    pub async fn create(&self, event: Event) -> Result<Event> {
+    pub async fn create(&self, event: NewEvent) -> Result<Event> {
         let record = sqlx::query_as!(
             Event,
             r#"
@@ -366,7 +366,7 @@ impl EventOps {
     }
 
     /// Adds a shopping tour to an event
-    pub async fn add_shopping_tour(&self, tour: ShoppingTour) -> Result<ShoppingTour> {
+    pub async fn add_shopping_tour(&self, tour: NewShoppingTour) -> Result<ShoppingTour> {
         let record = sqlx::query_as!(
             ShoppingTour,
             r#"
@@ -651,7 +651,7 @@ impl EventOps {
     }
 
     /// Adds a food preparation task
-    pub async fn add_food_prep(&self, prep: FoodPrep) -> Result<FoodPrep> {
+    pub async fn add_food_prep(&self, prep: NewFoodPrep) -> Result<FoodPrep> {
         let record = sqlx::query_as!(
             FoodPrep,
             r#"

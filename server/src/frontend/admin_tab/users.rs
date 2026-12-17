@@ -4,7 +4,7 @@ use axum::{
 };
 use foodlib_new::{
     error::{Error, Result},
-    user::{Group, User},
+    user::{Group, NewUser, User},
 };
 use maud::{html, Markup};
 use serde::Deserialize;
@@ -133,8 +133,7 @@ async fn create_user(
             message: "Username, email, and password are required".into(),
         });
     }
-    let user = User {
-        id: -1,
+    let user = NewUser {
         username: username.to_string(),
         email: email.to_string(),
         password_hash: String::new(),

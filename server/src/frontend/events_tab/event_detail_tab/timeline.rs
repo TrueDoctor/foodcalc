@@ -423,8 +423,9 @@ fn lane_rank(lane: &[TimelineItem]) -> (std::cmp::Reverse<Duration>, OffsetDateT
 /// deterministic for identical input. Start-first ordering is what guarantees
 /// the minimum lane count; the "longest on top" concern is handled afterwards
 /// by [`lane_rank`], not here.
-fn lane_sort_key(item: &TimelineItem) -> (OffsetDateTime, String, i32) {
-    (item.start, item.label.clone(), item.id.unwrap_or(i32::MAX))
+fn lane_sort_key(item: &TimelineItem) -> (OffsetDateTime, String, bool, Option<i32>) {
+    // Rows without an id (helper shifts) sort after those with one.
+    (item.start, item.label.clone(), item.id.is_none(), item.id)
 }
 
 /// One calendar day's worth of items, grouped into per-kind packed bands.

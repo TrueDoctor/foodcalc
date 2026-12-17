@@ -15,7 +15,7 @@ impl UserOps {
         Self { pool }
     }
 
-    pub async fn create_user(&self, user: User) -> Result<User> {
+    pub async fn create_user(&self, user: NewUser) -> Result<User> {
         let row = sqlx::query_as!(
             User,
             r#"
@@ -163,7 +163,9 @@ impl UserOps {
     }
 
     pub async fn get_user_by_string_reference(&self, reference: String) -> Option<User> {
-        let id = reference.parse::<i64>().unwrap_or(-1);
+        // `id = NULL` matches nothing, so a non-numeric reference only
+        // matches by username or email.
+        let id = reference.parse::<i64>().ok();
 
         sqlx::query_as!(
             User,
@@ -196,7 +198,7 @@ impl UserOps {
     }
 
     /// Creates a user and their personal group atomically.
-    pub async fn create_user_with_personal_group(&self, user: User) -> Result<(User, Group)> {
+    pub async fn create_user_with_personal_group(&self, user: NewUser) -> Result<(User, Group)> {
         let mut tx = self.pool.begin().await?;
 
         let created = sqlx::query_as!(

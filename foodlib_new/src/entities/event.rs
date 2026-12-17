@@ -20,16 +20,13 @@ pub struct Event {
     pub group_id: i32,
 }
 
-impl Default for Event {
-    fn default() -> Self {
-        Self {
-            id: 0,
-            name: "Test Event".to_string(),
-            comment: Some("Test comment".to_string()),
-            budget: None,
-            group_id: -1,
-        }
-    }
+/// An event that has not been inserted yet; the database assigns its id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewEvent {
+    pub name: String,
+    pub comment: Option<String>,
+    pub budget: Option<BigDecimal>,
+    pub group_id: i32,
 }
 
 /// A scheduled shopping trip for an event
@@ -42,10 +39,28 @@ pub struct ShoppingTour {
     pub store_name: Option<String>,
 }
 
+/// A shopping tour that has not been inserted yet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewShoppingTour {
+    pub event_id: i32,
+    pub tour_date: OffsetDateTime,
+    pub store_id: i32,
+}
+
 /// Food preparation task scheduled for an event
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FoodPrep {
     pub id: i32,
+    pub event_id: i32,
+    pub recipe_id: i32,
+    pub prep_date: OffsetDateTime,
+    pub use_from: Option<OffsetDateTime>,
+    pub use_until: OffsetDateTime,
+}
+
+/// A food preparation task that has not been inserted yet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewFoodPrep {
     pub event_id: i32,
     pub recipe_id: i32,
     pub prep_date: OffsetDateTime,

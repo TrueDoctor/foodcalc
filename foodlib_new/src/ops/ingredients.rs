@@ -4,6 +4,10 @@ use crate::{entities::ingredient::*, error::Result, recipe::Recipe, Error};
 use sqlx::PgPool;
 use std::sync::Arc;
 
+/// Water (`ingredient_id = 4` in production). Comes from the tap, so it never
+/// needs a shopping tour.
+pub const WATER_INGREDIENT_ID: i32 = 4;
+
 #[derive(Clone)]
 pub struct IngredientOps {
     pool: Arc<PgPool>,
@@ -15,7 +19,7 @@ impl IngredientOps {
     }
 
     // Basic CRUD operations
-    pub async fn create(&self, ingredient: Ingredient) -> Result<Ingredient> {
+    pub async fn create(&self, ingredient: NewIngredient) -> Result<Ingredient> {
         let row = sqlx::query_as!(
             Ingredient,
             r#"
@@ -256,7 +260,7 @@ impl IngredientOps {
     }
 
     // Source operations
-    pub async fn add_source(&self, source: IngredientSource) -> Result<IngredientSource> {
+    pub async fn add_source(&self, source: NewIngredientSource) -> Result<IngredientSource> {
         let row = sqlx::query_as!(
             IngredientSource,
             r#"

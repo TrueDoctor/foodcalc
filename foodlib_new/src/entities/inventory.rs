@@ -8,6 +8,13 @@ pub struct Inventory {
     pub group_id: i32,
 }
 
+/// An inventory that has not been inserted yet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewInventory {
+    pub name: String,
+    pub group_id: i32,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct InventoryItem {
     pub inventory_id: i32,

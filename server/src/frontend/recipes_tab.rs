@@ -5,7 +5,7 @@ use axum_login::login_required;
 use foodlib_new::auth::AuthBackend;
 use foodlib_new::auth_context::AuthCtx;
 use foodlib_new::error::Error;
-use foodlib_new::recipe::Recipe;
+use foodlib_new::recipe::{NewRecipe, Recipe};
 use foodlib_new::user::User;
 use maud::{html, Markup};
 use serde::Deserialize;
@@ -256,8 +256,6 @@ pub async fn recipes_view(foodlib: FoodLib, user: Option<User>) -> Markup {
 fn recipe_add_row(is_admin: bool) -> Markup {
     html! {
         tr id="recipe--1" {
-            input type="hidden" name="id" value="-1";
-            input type="hidden" name="group_id" value="-1";
             @if is_admin {
                 td class="text-center opacity-70 no-label" { "+" }
             }
@@ -275,7 +273,7 @@ fn recipe_add_row(is_admin: bool) -> Markup {
 }
 
 #[derive(Debug, Deserialize)]
-struct NewRecipe {
+struct AddRecipeForm {
     name: String,
     comment: Option<String>,
 }
@@ -283,15 +281,13 @@ struct NewRecipe {
 async fn add_recipe(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Form(recipe_data): Form<NewRecipe>,
+    Form(recipe_data): Form<AddRecipeForm>,
 ) -> MResponse {
     let group = foodlib.users().get_personal_group(ctx.user.id).await?;
-    let recipe = Recipe {
-        id: -1,
+    let recipe = NewRecipe {
         name: recipe_data.name,
         comment: recipe_data.comment,
         group_id: group.id,
-        weighed_in: false,
     };
 
     let created_recipe = foodlib.recipes().create(recipe).await?;

@@ -7,10 +7,11 @@ use bigdecimal::BigDecimal;
 use foodlib_new::auth::AuthBackend;
 use foodlib_new::auth_context::AuthCtx;
 use foodlib_new::ingredient::IngredientWithSource;
+use foodlib_new::ops::units::KILOGRAM_UNIT_ID;
 use foodlib_new::user::User;
 use foodlib_new::{
     error::Error,
-    ingredient::{Ingredient, IngredientSource},
+    ingredient::{Ingredient, IngredientSource, NewIngredient, NewIngredientSource},
     store::Store,
 };
 use maud::{html, Markup};
@@ -24,7 +25,8 @@ use crate::MyAppState;
 pub(crate) fn ingredients_router() -> axum::Router<MyAppState> {
     axum::Router::new()
         .route("/", post(update_ingredient))
-        .route("/sources/{ingredient}/{source}", post(update_source))
+        .route("/sources/{ingredient_id}/new", post(add_source))
+        .route("/sources/{ingredient_id}/{source_id}", post(update_source))
         .route("/{id}", delete(delete_ingredient))
         .route("/edit", get(edit_ingredient_form))
         .route("/delete/{id}", get(delete_ingredient_form))
@@ -58,43 +60,67 @@ impl IngredientFilters {
     }
 }
 
+/// Submitted by both the add-row (no `id`, no `group_id`) and the edit row.
+#[derive(Deserialize)]
+pub struct IngredientForm {
+    #[serde(default, deserialize_with = "super::empty_as_none")]
+    id: Option<i32>,
+    name: String,
+    energy: BigDecimal,
+    comment: Option<String>,
+    #[serde(default, deserialize_with = "super::empty_as_none")]
+    group_id: Option<i32>,
+}
+
 pub async fn update_ingredient(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Form(mut ingredient): Form<Ingredient>,
+    Form(form): Form<IngredientForm>,
 ) -> IResponse {
-    if ingredient.id == -1 {
+    let Some(id) = form.id else {
         let group = foodlib.users().get_personal_group(ctx.user.id).await?;
-        ingredient.group_id = group.id;
-        foodlib.ingredients().create(ingredient).await?;
-        Ok((
+        foodlib
+            .ingredients()
+            .create(NewIngredient {
+                name: form.name,
+                energy: form.energy,
+                comment: form.comment,
+                group_id: group.id,
+            })
+            .await?;
+        return Ok((
             [("HX-Retarget", "#content"), ("HX-Reswap", "innerHTML")],
             render_ingredients_view(foodlib, Some(ctx.user)).await,
         )
-            .into_response())
-    } else {
-        let existing = foodlib.ingredients().get(ingredient.id).await?;
-        if !can_edit(existing.group_id, &ctx.group_ids, &ctx.user) {
-            return Err(Error::Forbidden(
-                "You don't have permission to edit this ingredient".into(),
-            ));
-        }
-
-        let target_group = ingredient.group_id;
-        ingredient.group_id = existing.group_id;
-        if existing.group_id != target_group {
-            move_group::assert_can_move_to(&ctx, target_group)?;
-        }
-        let updated = foodlib.ingredients().update(ingredient).await?;
-        if existing.group_id != target_group {
-            foodlib
-                .ingredients()
-                .set_group(updated.id, target_group)
-                .await?;
-        }
-        let refreshed = foodlib.ingredients().get(updated.id).await?;
-        Ok(format_ingredient(&refreshed.into(), Some(&ctx.user), &ctx.group_ids).into_response())
+            .into_response());
+    };
+    let existing = foodlib.ingredients().get(id).await?;
+    if !can_edit(existing.group_id, &ctx.group_ids, &ctx.user) {
+        return Err(Error::Forbidden(
+            "You don't have permission to edit this ingredient".into(),
+        ));
     }
+
+    let target_group = form.group_id.unwrap_or(existing.group_id);
+    if existing.group_id != target_group {
+        move_group::assert_can_move_to(&ctx, target_group)?;
+    }
+    let ingredient = Ingredient {
+        id,
+        name: form.name,
+        energy: form.energy,
+        comment: form.comment,
+        group_id: existing.group_id,
+    };
+    let updated = foodlib.ingredients().update(ingredient).await?;
+    if existing.group_id != target_group {
+        foodlib
+            .ingredients()
+            .set_group(updated.id, target_group)
+            .await?;
+    }
+    let refreshed = foodlib.ingredients().get(updated.id).await?;
+    Ok(format_ingredient(&refreshed.into(), Some(&ctx.user), &ctx.group_ids).into_response())
 }
 
 #[derive(Deserialize, Clone, PartialEq)]
@@ -106,54 +132,61 @@ struct SourceData {
     comment: Option<String>,
 }
 
-async fn update_source(
-    foodlib: FoodLib,
-    user: User,
-    Path((ingredient_id, source_id)): Path<(i32, i32)>,
-    form: Form<SourceData>,
-) -> MResponse {
+async fn assert_can_edit_sources(
+    foodlib: &FoodLib,
+    user: &User,
+    ingredient_id: i32,
+) -> foodlib_new::Result<()> {
     let ingredient = foodlib.ingredients().get(ingredient_id).await?;
     let user_groups = foodlib.users().get_user_groups(user.id).await?;
     let user_group_ids: Vec<i32> = user_groups.iter().map(|g| g.id).collect();
-    if !can_edit(ingredient.group_id, &user_group_ids, &user) {
+    if !can_edit(ingredient.group_id, &user_group_ids, user) {
         return Err(Error::Forbidden(
             "You don't have permission to edit sources for this ingredient".into(),
         ));
     }
+    Ok(())
+}
 
-    let data = form.0;
+async fn add_source(
+    foodlib: FoodLib,
+    user: User,
+    Path(ingredient_id): Path<i32>,
+    Form(data): Form<SourceData>,
+) -> MResponse {
+    assert_can_edit_sources(&foodlib, &user, ingredient_id).await?;
+    let source = NewIngredientSource {
+        ingredient_id,
+        store_id: data.store_id,
+        package_size: data.weight,
+        price: BigDecimal::from_f64(data.price).unwrap(),
+        unit_id: KILOGRAM_UNIT_ID,
+        url: data.url,
+        comment: data.comment,
+    };
+    foodlib.ingredients().add_source(source).await?;
+    sources_table(foodlib, Some(user), Path(ingredient_id)).await
+}
 
-    if source_id == -1 {
-        // Creating a new source
-        let source = IngredientSource {
-            id: -1,
-            ingredient_id,
-            store_id: data.store_id,
-            package_size: data.weight,
-            price: BigDecimal::from_f64(data.price).unwrap(),
-            unit_id: 0,
-            url: data.url,
-            comment: data.comment,
-        };
-
-        foodlib.ingredients().add_source(source).await?;
-        sources_table(foodlib, Some(user), Path(ingredient_id)).await
-    } else {
-        // Updating existing source
-        let source = IngredientSource {
-            id: source_id,
-            ingredient_id,
-            store_id: data.store_id,
-            package_size: data.weight,
-            price: BigDecimal::from_f64(data.price).unwrap(),
-            unit_id: 0,
-            url: data.url,
-            comment: data.comment,
-        };
-
-        foodlib.ingredients().update_source(source).await?;
-        sources_table(foodlib, Some(user), Path(ingredient_id)).await
-    }
+async fn update_source(
+    foodlib: FoodLib,
+    user: User,
+    Path((ingredient_id, source_id)): Path<(i32, i32)>,
+    Form(data): Form<SourceData>,
+) -> MResponse {
+    assert_can_edit_sources(&foodlib, &user, ingredient_id).await?;
+    let source = IngredientSource {
+        id: source_id,
+        ingredient_id,
+        store_id: data.store_id,
+        package_size: data.weight,
+        price: BigDecimal::from_f64(data.price).unwrap(),
+        unit_id: KILOGRAM_UNIT_ID,
+        url: data.url,
+        comment: data.comment,
+    };
+    foodlib.ingredients().update_source(source).await?;
+    sources_table(foodlib, Some(user), Path(ingredient_id)).await
 }
 
 async fn delete_source(
@@ -306,8 +339,6 @@ fn ingredient_add_row(user: Option<&User>, _user_group_ids: &[i32]) -> Markup {
     let is_admin = user.map_or(false, |u| u.is_admin);
     html! {
         tr id="ingredient--1" {
-            input type="hidden" name="id" value="-1";
-            input type="hidden" name="group_id" value="-1";
             @if is_admin {
                 td class="text-center opacity-70 no-label" { "+" }
             }
@@ -345,20 +376,12 @@ pub async fn edit_ingredient_form(
     Form(ingredient): Form<IngredientWithSource>,
 ) -> MResponse {
     let id = ingredient.id;
-    let owner_select = if id > 0 {
-        Some(move_group::owner_select(&foodlib, &ctx, ingredient.group_id).await?)
-    } else {
-        None
-    };
+    let owner_select = move_group::owner_select(&foodlib, &ctx, ingredient.group_id).await?;
     Ok(html! {
         td colspan="6" {
             div class="flex flex-col items-center justify-center w-full" {
                 div class="flex flex-col sm:flex-row gap-2 w-full sm:items-center" {
-                    @if let Some(owner_select) = owner_select {
-                        (owner_select)
-                    } @else {
-                        input type="hidden" name="group_id" value=(ingredient.group_id);
-                    }
+                    (owner_select)
                     input class="text" type="text" name="name" placeholder="Name" value=(ingredient.name) required="required";
                     input class="text shrink" inputmode="numeric" pattern="\\d*(\\.\\d+)?" name="energy" placeholder="Energy (kJ/g)" required="required" value=(ingredient.energy);
                     input class="text grow" type="text" name="comment" placeholder="Comment" value=(ingredient.comment.as_ref().unwrap_or(&String::new()));
@@ -695,7 +718,7 @@ fn format_add_ingredient_source(stores: &[Store], ingredient_id: i32) -> Markup 
             td data-label="Weight (kg)" { input class="text" name="weight" placeholder="Weight (kg)"; }
             td data-label="Price (€)" { input class="text" name="price" placeholder="Price (€)"; }
             td data-label="URL" { input class="text" name="url" placeholder="URL"; }
-            td class="no-label" { button class="btn btn-primary" hx-post=(format!("/ingredients/sources/{}/-1", ingredient_id)) hx-include="closest tr" hx-target="#popup" hx-swap="outerHTML" { "Add" } }
+            td class="no-label" { button class="btn btn-primary" hx-post=(format!("/ingredients/sources/{}/new", ingredient_id)) hx-include="closest tr" hx-target="#popup" hx-swap="outerHTML" { "Add" } }
             td class="no-label" {}
         }
     }

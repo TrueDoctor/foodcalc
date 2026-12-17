@@ -10,8 +10,7 @@ use crate::{entities::unit::*, error::Error, ops::units::UnitOps};
 async fn test_create_unit(pool: sqlx::PgPool) {
     let ops = UnitOps::new(pool.into());
 
-    let unit = Unit {
-        id: -1,
+    let unit = NewUnit {
         name: "Test Unit".to_string(),
     };
 
@@ -43,8 +42,7 @@ async fn test_update_unit(pool: sqlx::PgPool) {
 
     // Create a test unit to update
     let unit = ops
-        .create(Unit {
-            id: -1,
+        .create(NewUnit {
             name: "Test Unit".to_string(),
         })
         .await
@@ -71,8 +69,7 @@ async fn test_delete_unit(pool: sqlx::PgPool) {
 
     // Create temporary unit to delete
     let unit = ops
-        .create(Unit {
-            id: -1,
+        .create(NewUnit {
             name: "To Delete".to_string(),
         })
         .await

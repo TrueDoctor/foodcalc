@@ -8,12 +8,10 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 async fn create_test_recipe(ops: &RecipeOps) -> Recipe {
-    ops.create(Recipe {
-        id: -1,
+    ops.create(NewRecipe {
         name: "Test Recipe".to_string(),
         comment: Some("Test Comment".to_string()),
         group_id: 1,
-        weighed_in: false,
     })
     .await
     .expect("Failed to create test recipe")
@@ -76,8 +74,7 @@ async fn test_recipe_steps(pool: PgPool) {
     let recipe = create_test_recipe(&ops).await;
 
     // Add step
-    let step = RecipeStep {
-        id: -1,
+    let step = NewRecipeStep {
         recipe_id: recipe.id,
         order: 1.0,
         name: "Test Step".to_string(),
@@ -120,12 +117,10 @@ async fn test_meta_recipes(pool: PgPool) {
 
     let parent_recipe = create_test_recipe(&ops).await;
     let child_recipe = ops
-        .create(Recipe {
-            id: -1,
+        .create(NewRecipe {
             name: "Child Recipe".to_string(),
             comment: None,
             group_id: 1,
-            weighed_in: false,
         })
         .await
         .expect("Failed to create child recipe");

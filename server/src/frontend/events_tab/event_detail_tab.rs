@@ -28,6 +28,7 @@ use crate::{
 pub(crate) fn event_detail_router() -> axum::Router<MyAppState> {
     axum::Router::new()
         .route("/{event_id}", post(update_event))
+        .route("/{event_id}/overrides/new", post(add_override))
         .route("/{event_id}/overrides/{source_id}", post(update_override))
         .route("/{event_id}/overrides/{source_id}", delete(delete_override))
         .route(
@@ -414,16 +415,6 @@ pub async fn event_form(foodlib: FoodLib, ctx: AuthCtx, Path(event_id): Path<i32
         .map(|t| t - time::Duration::days(1))
         .unwrap_or_else(time::OffsetDateTime::now_utc);
 
-    // Create a dummy source for the "add new" row
-    let dummy_source = SourceOverrideView {
-        event_id,
-        ingredient_id: -1,
-        source_id: -1,
-        ingredient_name: String::new(),
-        store_id: -1,
-        store_name: String::new(),
-    };
-
     let event = foodlib.events().get(event_id).await?;
     let owner_select = move_group::owner_select(&foodlib, &ctx, event.group_id).await?;
 
@@ -499,9 +490,9 @@ pub async fn event_form(foodlib: FoodLib, ctx: AuthCtx, Path(event_id): Path<i32
         table class="w-full text-inherit table-auto object-center responsive-card" {
             thead { tr { th { "Ingredient" } th {"Store"} th {} th {} }  }
             tbody {
-                (format_event_source_override(&dummy_source, &stores))
+                (format_event_source_override(event_id, None, &stores))
                 @for over in overrides {
-                    (format_event_source_override(&over, &stores))
+                    (format_event_source_override(event_id, Some(&over), &stores))
                 }
             }
         }
@@ -542,8 +533,8 @@ async fn render_ingredients_without_tours(
         .events()
         .get_ingredients_without_tour(event_id)
         .await?;
-    // Remove water from ingredient list
-    uncovered_ingredients.retain(|i| i.ingredient_id != 4);
+    uncovered_ingredients
+        .retain(|i| i.ingredient_id != foodlib_new::ops::ingredients::WATER_INGREDIENT_ID);
 
     if uncovered_ingredients.is_empty() {
         return Ok(html! {});
@@ -718,18 +709,19 @@ async fn update_event(
         move_group::assert_can_move_to(&ctx, event_data.group_id)?;
     }
     let budget = event_data.budget.and_then(bigdecimal::BigDecimal::from_f64);
+    let current_group_id = current.group_id;
 
+    // The group is moved separately below; `update` doesn't touch group_id.
     let event = Event {
-        id: event_id.0,
         name: event_data.name.clone(),
         comment: (!event_data.comment.is_empty()).then(|| event_data.comment.clone()),
         budget,
-        group_id: 0, // Placeholder; ops-level update ignores group_id
+        ..current
     };
 
     foodlib.events().update(event).await?;
 
-    if current.group_id != event_data.group_id {
+    if current_group_id != event_data.group_id {
         foodlib
             .events()
             .set_group(event_id.0, event_data.group_id)
@@ -745,13 +737,32 @@ struct SourceData {
     store_id: i32,
 }
 
-async fn update_override(
+/// Adding a brand-new override must re-render the form so the new row appears.
+async fn add_override(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Path((event_id, ingredient_id)): Path<(i32, i32)>,
+    Path(event_id): Path<i32>,
     Form(source): Form<SourceData>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
+    set_override(&foodlib, event_id, &source).await?;
+    event_form(foodlib, ctx, Path(event_id)).await
+}
+
+/// Editing an existing override only changes prices, so refresh just the
+/// price cells via the OOB swaps.
+async fn update_override(
+    foodlib: FoodLib,
+    ctx: AuthCtx,
+    Path((event_id, _source_id)): Path<(i32, i32)>,
+    Form(source): Form<SourceData>,
+) -> MResponse {
+    ctx.assert_can_edit_event(event_id).await?;
+    set_override(&foodlib, event_id, &source).await?;
+    render_meal_prices(foodlib, ctx, Path(event_id)).await
+}
+
+async fn set_override(foodlib: &FoodLib, event_id: i32, source: &SourceData) -> Result<()> {
     let ingredient = foodlib
         .ingredients()
         .get_by_name(&source.ingredient)
@@ -765,22 +776,19 @@ async fn update_override(
         .events()
         .set_source_override(event_id, source.id)
         .await?;
-
-    // Adding a brand-new override (id -1 from the Add row) must re-render the
-    // form so the new row appears. Editing an existing override only changes
-    // prices, so refresh just the price cells via the OOB swaps.
-    if ingredient_id == -1 {
-        event_form(foodlib, ctx, Path(event_id)).await
-    } else {
-        render_meal_prices(foodlib, ctx, Path(event_id)).await
-    }
+    Ok(())
 }
 
+/// Renders an existing override row, or the empty add-row when
+/// `source_override` is `None`.
 fn format_event_source_override(
-    source_override: &SourceOverrideView,
+    event_id: i32,
+    source_override: Option<&SourceOverrideView>,
     stores: &[foodlib_new::store::Store],
 ) -> Markup {
-    let option = |store: &foodlib_new::store::Store, source_store| match store.id == source_store {
+    let option = |store: &foodlib_new::store::Store, source_store: Option<i32>| match Some(store.id)
+        == source_store
+    {
         false => html! {
             option
                 label=(store.name)
@@ -796,11 +804,13 @@ fn format_event_source_override(
         },
     };
 
-    let is_new = source_override.ingredient_id == -1;
-    let post_url = format!(
-        "/events/edit/{}/overrides/{}",
-        source_override.event_id, source_override.ingredient_id
-    );
+    let is_new = source_override.is_none();
+    let post_url = match source_override {
+        Some(o) => format!("/events/edit/{}/overrides/{}", event_id, o.source_id),
+        None => format!("/events/edit/{}/overrides/new", event_id),
+    };
+    let ingredient_name = source_override.map_or("", |o| o.ingredient_name.as_str());
+    let store_id = source_override.map(|o| o.store_id);
     // New (empty) rows keep an explicit Add button — auto-saving a blank row
     // would create junk overrides. Existing rows auto-save on change (posting
     // the whole row) instead, matching the inventory/edit patterns elsewhere.
@@ -811,10 +821,10 @@ fn format_event_source_override(
             td data-label="Ingredient" {
                 @if is_new {
                     input name="ingredient" class="text" type="text" list="ingredients"
-                        value=(source_override.ingredient_name) placeholder="Ingredient Name" required="true";
+                        value=(ingredient_name) placeholder="Ingredient Name" required="true";
                 } @else {
                     input name="ingredient" class="text" type="text" list="ingredients"
-                        value=(source_override.ingredient_name) placeholder="Ingredient Name" required="true"
+                        value=(ingredient_name) placeholder="Ingredient Name" required="true"
                         hx-post=(post_url) hx-include="closest tr" hx-swap="none"
                         hx-trigger="change, keyup[keyCode==13] changed";
                 }
@@ -822,12 +832,12 @@ fn format_event_source_override(
             td data-label="Store" {
                 @if is_new {
                     select name="store_id" id="stores" required="true" class="text" {
-                        @for store in stores { (option(store, source_override.store_id)) }
+                        @for store in stores { (option(store, store_id)) }
                     }
                 } @else {
                     select name="store_id" id="stores" required="true" class="text"
                         hx-post=(post_url) hx-include="closest tr" hx-swap="none" hx-trigger="change" {
-                        @for store in stores { (option(store, source_override.store_id)) }
+                        @for store in stores { (option(store, store_id)) }
                     }
                 }
             }
@@ -836,9 +846,9 @@ fn format_event_source_override(
                     button class="btn btn-primary" hx-target="#content" hx-post=(post_url) hx-include="closest tr" { "Add" }
                 }
             }
-            td class="no-label" { @if !is_new {
+            td class="no-label" { @if let Some(o) = source_override {
                 div class="flex flex-row justify-end" {
-                    button class="icon-btn" title="Delete" aria-label="Delete" hx-get=(format!("/events/edit/{}/overrides/{}/delete_dialog", source_override.event_id, source_override.source_id)) hx-target="this" hx-swap="outerHTML" { (icons::delete()) }
+                    button class="icon-btn" title="Delete" aria-label="Delete" hx-get=(format!("/events/edit/{}/overrides/{}/delete_dialog", event_id, o.source_id)) hx-target="this" hx-swap="outerHTML" { (icons::delete()) }
                 } }}
         }
     }
@@ -853,7 +863,7 @@ fn meal_add_row(
     recipes: &[foodlib_new::recipe::Recipe],
     default_start: time::OffsetDateTime,
 ) -> Markup {
-    let url = format!("/events/edit/event_edit_meal/{}/-1", event_id);
+    let url = format!("/events/edit/event_edit_meal/new/{}", event_id);
     let start_value = default_start
         .format(format_description!("[year]-[month]-[day]T[hour]:[minute]"))
         .unwrap_or_default();

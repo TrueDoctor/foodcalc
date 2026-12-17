@@ -7,6 +7,9 @@ use crate::{
     error::{Error, Result},
 };
 
+/// Kilograms (`unit_id = 0`). Ingredient source package sizes are entered in kg.
+pub const KILOGRAM_UNIT_ID: i32 = 0;
+
 #[derive(Clone)]
 pub struct UnitOps {
     pool: Arc<PgPool>,
@@ -17,7 +20,7 @@ impl UnitOps {
         Self { pool }
     }
 
-    pub async fn create(&self, unit: Unit) -> Result<Unit> {
+    pub async fn create(&self, unit: NewUnit) -> Result<Unit> {
         let row = sqlx::query_as!(
             Unit,
             r#"

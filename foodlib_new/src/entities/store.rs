@@ -7,6 +7,12 @@ pub struct Store {
     pub name: String,
 }
 
+/// A store that has not been inserted yet.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct NewStore {
+    pub name: String,
+}
+
 // Using composition to model relationships
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StoreIngredientSummary {

@@ -8,8 +8,7 @@ use crate::{entities::ingredient::*, error::Error, ops::ingredients::IngredientO
 async fn test_create_ingredient(pool: sqlx::PgPool) {
     let ops = IngredientOps::new(pool.into());
 
-    let ingredient = Ingredient {
-        id: -1, // Will be replaced by DB
+    let ingredient = NewIngredient {
         name: "Test Ingredient".to_string(),
         energy: BigDecimal::from_str("10.5").unwrap(),
         comment: Some("Test comment".to_string()),
@@ -76,8 +75,7 @@ async fn test_delete_ingredient(pool: sqlx::PgPool) {
 
     // Create temporary ingredient to delete
     let ingredient = ops
-        .create(Ingredient {
-            id: -1,
+        .create(NewIngredient {
             name: "Ingredient To Delete".to_string(),
             energy: BigDecimal::from(1),
             comment: None,
@@ -87,8 +85,7 @@ async fn test_delete_ingredient(pool: sqlx::PgPool) {
         .unwrap();
 
     // Add some related records
-    ops.add_source(IngredientSource {
-        id: -1,
+    ops.add_source(NewIngredientSource {
         ingredient_id: ingredient.id,
         store_id: 1,
         package_size: BigDecimal::from(1),
@@ -133,8 +130,7 @@ async fn test_ingredient_sources(pool: sqlx::PgPool) {
     let ops = IngredientOps::new(pool.into());
 
     // Test adding source
-    let source = IngredientSource {
-        id: -1,
+    let source = NewIngredientSource {
         ingredient_id: 1,
         store_id: 1,
         package_size: BigDecimal::from(2),

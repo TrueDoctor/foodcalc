@@ -183,8 +183,7 @@ async fn test_event_crud_operations(pool: PgPool) {
 
     // Create
     let event = ops
-        .create(Event {
-            id: -1,
+        .create(NewEvent {
             name: "Test Event".to_string(),
             comment: Some("Test Comment".to_string()),
             budget: Some(BigDecimal::from(500)),
@@ -224,12 +223,10 @@ async fn test_shopping_tour_management(pool: PgPool) {
 
     // Add new tour
     let tour = ops
-        .add_shopping_tour(ShoppingTour {
-            id: -1,
+        .add_shopping_tour(NewShoppingTour {
             event_id,
             tour_date: datetime!(2024-07-02 08:00:00 UTC),
             store_id: 1,
-            store_name: None,
         })
         .await
         .unwrap();

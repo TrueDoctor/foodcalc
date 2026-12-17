@@ -8,7 +8,7 @@ use bigdecimal::BigDecimal;
 use foodlib_new::{
     auth_context::AuthCtx,
     ingredient::Ingredient,
-    inventory::{Inventory, InventoryItem, InventoryItemWithName},
+    inventory::{Inventory, InventoryItem, InventoryItemWithName, NewInventory},
 };
 use maud::{html, Markup};
 use serde::Deserialize;
@@ -328,7 +328,7 @@ fn add_item_row(inventory_id: i32) -> Markup {
     // Also toggles the input's custom validity so the browser blocks submit
     // when the name doesn't match any known ingredient.
     let resolve_id = format!(
-        "const o=document.querySelector('#{list} option[value='+JSON.stringify(this.value)+']'); const tr=this.closest('tr'); tr.querySelector('input[name=ingredient_id]').value = o ? o.dataset.id : '-1'; this.setCustomValidity(o ? '' : 'Pick an ingredient from the list');",
+        "const o=document.querySelector('#{list} option[value='+JSON.stringify(this.value)+']'); const tr=this.closest('tr'); tr.querySelector('input[name=ingredient_id]').value = o ? o.dataset.id : ''; this.setCustomValidity(o ? '' : 'Pick an ingredient from the list');",
         list = list_id
     );
     // Gate the htmx request on the name input's validity. Without this,
@@ -336,7 +336,7 @@ fn add_item_row(inventory_id: i32) -> Markup {
     let validate_on_click = "const tr=this.closest('tr'); const ni=tr.querySelector('input[name=ingredient_name]'); if(!ni.reportValidity()){event.preventDefault(); event.stopPropagation(); return;}";
     html! {
         tr class="add-row" data-sortable-ignore="true" data-inv-id=(inventory_id) {
-            input type="hidden" name="ingredient_id" value="-1";
+            input type="hidden" name="ingredient_id" value="";
             td data-label="Name" {
                 input type="text" name="ingredient_name"
                     list=(list_id)
@@ -402,8 +402,7 @@ async fn create_inventory(
     let group = foodlib.users().get_personal_group(ctx.user.id).await?;
     foodlib
         .inventories()
-        .create(Inventory {
-            id: -1,
+        .create(NewInventory {
             name: form.name,
             group_id: group.id,
         })
@@ -473,7 +472,8 @@ async fn delete_inventory(foodlib: FoodLib, ctx: AuthCtx, Path(id): Path<i32>) -
 
 #[derive(Deserialize)]
 struct AddItemForm {
-    ingredient_id: i32,
+    #[serde(default, deserialize_with = "super::empty_as_none")]
+    ingredient_id: Option<i32>,
     amount: BigDecimal,
 }
 
@@ -484,20 +484,20 @@ async fn add_item(
     Form(form): Form<AddItemForm>,
 ) -> MResponse {
     ctx.assert_can_edit_inventory(id).await?;
-    // -1 means the client-side datalist match failed (user typed a name with
-    // no matching ingredient). Bail out without mutating; the unchanged
+    // No id means the client-side datalist match failed (user typed a name
+    // with no matching ingredient). Bail out without mutating; the unchanged
     // contents render keeps their input where it is so they can correct it.
-    if form.ingredient_id < 0 {
+    let Some(ingredient_id) = form.ingredient_id else {
         return render_contents(&foodlib, id, "").await;
-    }
+    };
 
     let items = foodlib.inventories().get_items(id).await?;
     let item = InventoryItem {
         inventory_id: id,
-        ingredient_id: form.ingredient_id,
+        ingredient_id,
         amount: form.amount,
     };
-    if items.iter().any(|x| x.ingredient_id == form.ingredient_id) {
+    if items.iter().any(|x| x.ingredient_id == ingredient_id) {
         foodlib.inventories().update_item(item).await?;
     } else {
         foodlib.inventories().add_item(item).await?;

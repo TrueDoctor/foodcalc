@@ -29,13 +29,15 @@ pub async fn htmx_middleware(
             .ends_with("food_calc")
         && std::env::var("DISABLE_AUTO_LOGIN").ok().as_deref() != Some("1")
     {
+        // User 0 is the admin account seeded into the test databases.
         let user = User {
-            username: "test".into(),
             id: 0,
+            username: "test".into(),
+            email: "test@example.com".into(),
             is_admin: true,
             // TODO: replace this with a better way to handle this
             password_hash: String::from("password"),
-            ..Default::default()
+            created_at: time::OffsetDateTime::now_utc(),
         };
         auth.login(&user).await.unwrap();
         log::info!("logged in test user");

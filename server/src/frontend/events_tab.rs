@@ -40,8 +40,7 @@ pub struct AddEventForm {
 
 pub async fn add(foodlib: FoodLib, user: User, Form(form): Form<AddEventForm>) -> MResponse {
     let group = foodlib.users().get_personal_group(user.id).await?;
-    let event = foodlib_new::event::Event {
-        id: -1,
+    let event = foodlib_new::event::NewEvent {
         name: form.name,
         comment: form.comment.filter(|s| !s.is_empty()),
         budget: form.budget.and_then(bigdecimal::BigDecimal::from_f64),

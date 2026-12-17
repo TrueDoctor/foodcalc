@@ -8,8 +8,7 @@ use time::OffsetDateTime;
 async fn test_create_user(pool: sqlx::PgPool) {
     let ops = UserOps::new(pool.into());
 
-    let user = User {
-        id: -1,
+    let user = NewUser {
         username: "testuser".to_string(),
         email: "test@example.com".to_string(),
         password_hash: "$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LQtXDOQSZCDILT2rG".to_string(),
@@ -30,8 +29,7 @@ async fn test_update_user(pool: sqlx::PgPool) {
 
     // Create a test user to update
     let user = ops
-        .create_user(User {
-            id: -1,
+        .create_user(NewUser {
             username: "testuser".to_string(),
             email: "test@example.com".to_string(),
             password_hash: "$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LQtXDOQSZCDILT2rG"
@@ -66,8 +64,7 @@ async fn test_delete_user(pool: sqlx::PgPool) {
 
     // Create temporary user to delete
     let user = ops
-        .create_user(User {
-            id: -1,
+        .create_user(NewUser {
             username: "todelete".to_string(),
             email: "todelete@example.com".to_string(),
             password_hash: "$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LQtXDOQSZCDILT2rG"
@@ -105,8 +102,7 @@ async fn test_user_groups(pool: sqlx::PgPool) {
 
     // Create a new user
     let user = ops
-        .create_user(User {
-            id: -1,
+        .create_user(NewUser {
             username: "testuser".to_string(),
             email: "test@example.com".to_string(),
             password_hash: "$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LQtXDOQSZCDILT2rG"

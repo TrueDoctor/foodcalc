@@ -77,22 +77,22 @@ async fn test_add_meal(pool: PgPool) {
     let start_time = now.replace_time(time!(12:30:00));
     let end_time = start_time + time::Duration::minutes(60);
 
-    ops.add_meal(
-        2,
-        3,
-        1,
+    ops.add_meal(NewMeal {
+        event_id: 2,
+        recipe_id: 3,
+        place_id: 1,
         start_time,
         end_time,
-        BigDecimal::from(1500),
-        8,
-        Some("New meal".to_string()),
-    )
+        energy: BigDecimal::from(1500),
+        servings: 8,
+        comment: Some("New meal".to_string()),
+    })
     .await
     .unwrap();
 
     let mut meals = ops.get_event_meals(2).await.unwrap();
     assert_eq!(meals.len(), 2);
-    meals.sort_unstable_by_key(|x| -x.meal_id);
+    meals.sort_unstable_by_key(|x| std::cmp::Reverse(x.meal_id));
 
     let new_meal = &meals[0];
     assert_eq!(new_meal.event_id, 2);
@@ -150,20 +150,15 @@ async fn test_update_event_meals(pool: PgPool) {
     let start_time = now.replace_time(time!(12:00:00));
     let end_time = start_time + time::Duration::minutes(30);
 
-    let meals = vec![Meal {
-        meal_id: -1,
+    let meals = vec![NewMeal {
         event_id: 1,
         recipe_id: 2,
-        name: "Updated Pasta".to_string(),
         place_id: 1,
-        place: "Main Kitchen".to_string(),
         start_time,
         end_time,
-        weight: Default::default(),
         energy: BigDecimal::from(3400),
         servings: 4,
         comment: Some("Updated meal".to_string()),
-        weighed_in: false,
     }];
 
     ops.update_event_meals(1, meals.into_iter()).await.unwrap();

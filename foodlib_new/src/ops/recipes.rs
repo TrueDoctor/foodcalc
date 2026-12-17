@@ -1,4 +1,4 @@
-use crate::entities::recipe::{Recipe, RecipeIngredient, RecipeStep};
+use crate::entities::recipe::{NewRecipe, NewRecipeStep, Recipe, RecipeIngredient, RecipeStep};
 use crate::error::{Error, Result};
 use crate::recipe::{RecipeMetaIngredient, RecipeStats, ResolvedRecipe};
 use sqlx::PgPool;
@@ -28,7 +28,7 @@ impl RecipeOps {
     /// # Errors
     /// - If database operation fails
     /// - If recipe name already exists
-    pub async fn create(&self, recipe: Recipe) -> Result<Recipe> {
+    pub async fn create(&self, recipe: NewRecipe) -> Result<Recipe> {
         let record = sqlx::query_as!(
             Recipe,
             r#"
@@ -283,7 +283,7 @@ impl RecipeOps {
     }
 
     // Recipe Steps
-    pub async fn add_step(&self, step: RecipeStep) -> Result<RecipeStep> {
+    pub async fn add_step(&self, step: NewRecipeStep) -> Result<RecipeStep> {
         let record = sqlx::query_as!(
             RecipeStep,
             r#"

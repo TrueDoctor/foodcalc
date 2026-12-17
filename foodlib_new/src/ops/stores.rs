@@ -15,7 +15,7 @@ impl StoreOps {
         Self { pool }
     }
 
-    pub async fn create(&self, store: Store) -> Result<Store> {
+    pub async fn create(&self, store: NewStore) -> Result<Store> {
         let row = sqlx::query_as!(
             Store,
             r#"

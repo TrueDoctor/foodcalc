@@ -8,8 +8,7 @@ use pretty_assertions::assert_eq;
 async fn test_create_inventory(pool: sqlx::PgPool) {
     let ops = InventoryOps::new(pool.into());
 
-    let inventory = Inventory {
-        id: -1,
+    let inventory = NewInventory {
         name: "Test Inventory".to_string(),
         group_id: 1,
     };
@@ -29,8 +28,7 @@ async fn test_update_inventory(pool: sqlx::PgPool) {
 
     // Create a test inventory to update
     let inventory = ops
-        .create(Inventory {
-            id: -1,
+        .create(NewInventory {
             name: "Test Inventory".to_string(),
             group_id: 1,
         })
@@ -59,8 +57,7 @@ async fn test_delete_inventory(pool: sqlx::PgPool) {
 
     // Create temporary inventory to delete
     let inventory = ops
-        .create(Inventory {
-            id: -1,
+        .create(NewInventory {
             name: "To Delete".to_string(),
             group_id: 1,
         })

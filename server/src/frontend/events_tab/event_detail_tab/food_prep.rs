@@ -4,7 +4,11 @@ use axum::{
     extract::{Form, Path, State},
     routing::{delete, get, post},
 };
-use foodlib_new::{auth_context::AuthCtx, event::FoodPrep, recipe::Recipe};
+use foodlib_new::{
+    auth_context::AuthCtx,
+    event::{FoodPrep, NewFoodPrep},
+    recipe::Recipe,
+};
 use maud::{html, Markup};
 use serde::Deserialize;
 use time::{macros::format_description, OffsetDateTime};
@@ -18,7 +22,7 @@ pub(crate) fn food_prep_router() -> axum::Router<MyAppState> {
     axum::Router::new()
         .route("/add/{event_id}", get(add_food_prep))
         .route("/create_inline/{event_id}", post(create_inline))
-        .route("/edit/{event_id}/{prep_id}", get(food_prep_form))
+        .route("/edit/{event_id}/{prep_id}", get(edit_food_prep))
         .route("/save", post(save_food_prep))
         .route("/delete/{event_id}/{prep_id}", delete(delete_food_prep))
         .route(
@@ -52,8 +56,7 @@ async fn create_inline(
     let use_until = super::shopping_tours::parse_datetime_local(&form.use_until)?;
     foodlib
         .events()
-        .add_food_prep(FoodPrep {
-            id: -1,
+        .add_food_prep(NewFoodPrep {
             event_id,
             recipe_id: form.recipe_id,
             prep_date,
@@ -75,11 +78,33 @@ struct FoodPrepForm {
 }
 
 async fn add_food_prep(
-    state: State<MyAppState>,
+    State(state): State<MyAppState>,
     ctx: AuthCtx,
     Path(event_id): Path<i32>,
 ) -> Result<Markup, Markup> {
-    food_prep_form(state, ctx, Path((event_id, -1))).await
+    ctx.assert_can_edit_event(event_id)
+        .await
+        .map_err(|e| html_error(&format!("{e}"), "/events"))?;
+    Ok(food_prep_form(&state, event_id, None).await)
+}
+
+async fn edit_food_prep(
+    State(state): State<MyAppState>,
+    ctx: AuthCtx,
+    Path((event_id, prep_id)): Path<(i32, i32)>,
+) -> Result<Markup, Markup> {
+    ctx.assert_can_edit_event(event_id)
+        .await
+        .map_err(|e| html_error(&format!("{e}"), "/events"))?;
+    ctx.assert_can_edit_food_prep(prep_id)
+        .await
+        .map_err(|e| html_error(&format!("{e}"), "/events"))?;
+    let prep = state
+        .events()
+        .get_food_prep(prep_id)
+        .await
+        .map_err(|e| html_error(&format!("Failed to fetch food prep {e}"), "/events"))?;
+    Ok(food_prep_form(&state, event_id, Some(prep)).await)
 }
 
 async fn delete_food_prep(
@@ -116,52 +141,22 @@ async fn delete_food_prep_dialog(
     })
 }
 
-async fn food_prep_form(
-    State(state): State<MyAppState>,
-    ctx: AuthCtx,
-    Path((event_id, prep_id)): Path<(i32, i32)>,
-) -> Result<Markup, Markup> {
-    ctx.assert_can_edit_event(event_id)
-        .await
-        .map_err(|e| html_error(&format!("{e}"), "/events"))?;
-    if prep_id > 0 {
-        ctx.assert_can_edit_food_prep(prep_id)
-            .await
-            .map_err(|e| html_error(&format!("{e}"), "/events"))?;
-    }
+/// Renders the add form when `prep` is `None`, the edit form otherwise.
+async fn food_prep_form(state: &MyAppState, event_id: i32, prep: Option<FoodPrep>) -> Markup {
     let recipes = state.recipes().list().await.unwrap_or_default();
-
-    // If prep_id is provided, get existing prep data
-    let prep = if prep_id > 0 {
-        state
-            .events()
-            .get_food_prep(prep_id)
-            .await
-            .unwrap_or(FoodPrep {
-                id: -1,
-                event_id,
-                recipe_id: 0,
-                prep_date: OffsetDateTime::now_utc(),
-                use_from: None,
-                use_until: OffsetDateTime::now_utc(),
-            })
-    } else {
-        FoodPrep {
-            id: -1,
-            event_id,
-            recipe_id: 0,
-            prep_date: OffsetDateTime::now_utc(),
-            use_from: None,
-            use_until: OffsetDateTime::now_utc(),
-        }
-    };
+    let now = OffsetDateTime::now_utc();
+    let prep_id = prep.as_ref().map(|p| p.id);
+    let recipe_id = prep.as_ref().map(|p| p.recipe_id);
+    let prep_date = prep.as_ref().map_or(now, |p| p.prep_date);
+    let use_from = prep.as_ref().and_then(|p| p.use_from);
+    let use_until = prep.as_ref().map_or(now, |p| p.use_until);
 
     let time_format = format_description!("[year]-[month]-[day]T[hour]:[minute]");
 
-    Ok(html! {
+    html! {
         div class="flex-col space-y-4 w-full" {
             h2 class="text-xl" {
-                @if prep_id > 0 {
+                @if prep_id.is_some() {
                     "Edit Food Preparation"
                 } @else {
                     "Add Food Preparation"
@@ -170,7 +165,9 @@ async fn food_prep_form(
 
             form class="w-full space-y-4" hx-post="/events/edit/food_prep/save" hx-target="#content" {
                 input type="hidden" name="event_id" value=(event_id);
-                input type="hidden" name="prep_id" value=(prep_id);
+                @if let Some(prep_id) = prep_id {
+                    input type="hidden" name="prep_id" value=(prep_id);
+                }
 
                 div class="flex flex-col space-y-2" {
                     label for="recipe_id" { "Recipe" }
@@ -178,7 +175,7 @@ async fn food_prep_form(
                         option value="" { "Select recipe..." }
                         @for recipe in recipes {
                             option value=(recipe.id)
-                                selected[recipe.id == prep.recipe_id] {
+                                selected[Some(recipe.id) == recipe_id] {
                                 (recipe.name)
                             }
                         }
@@ -190,7 +187,7 @@ async fn food_prep_form(
                     input type="datetime-local"
                         name="prep_date"
                         class="text"
-                        value=(prep.prep_date.format(time_format).unwrap_or_default())
+                        value=(prep_date.format(time_format).unwrap_or_default())
                         required;
                 }
 
@@ -199,7 +196,7 @@ async fn food_prep_form(
                     input type="datetime-local"
                         name="use_from"
                         class="text"
-                        value=(prep.use_from.map(|dt| dt.format(time_format).unwrap_or_default()).unwrap_or_default());
+                        value=(use_from.map(|dt| dt.format(time_format).unwrap_or_default()).unwrap_or_default());
                 }
 
                 div class="flex flex-col space-y-2" {
@@ -207,13 +204,13 @@ async fn food_prep_form(
                     input type="datetime-local"
                         name="use_until"
                         class="text"
-                        value=(prep.use_until.format(time_format).unwrap_or_default())
+                        value=(use_until.format(time_format).unwrap_or_default())
                         required;
                 }
 
                 div class="flex gap-2 mt-4" {
                     button type="submit" class="btn btn-primary" {
-                        @if prep_id > 0 {
+                        @if prep_id.is_some() {
                             "Update"
                         } @else {
                             "Create"
@@ -226,7 +223,7 @@ async fn food_prep_form(
                 }
             }
         }
-    })
+    }
 }
 
 async fn save_food_prep(
@@ -236,9 +233,7 @@ async fn save_food_prep(
 ) -> MResponse {
     ctx.assert_can_edit_event(form.event_id).await?;
     if let Some(prep_id) = form.prep_id {
-        if prep_id > 0 {
-            ctx.assert_can_edit_food_prep(prep_id).await?;
-        }
+        ctx.assert_can_edit_food_prep(prep_id).await?;
     }
     // Parse dates
     let date_format = format_description!("[year]-[month]-[day]T[hour]:[minute]");
@@ -261,7 +256,7 @@ async fn save_food_prep(
 
     // Create or update prep
     match form.prep_id {
-        Some(prep_id) if prep_id > 0 => {
+        Some(prep_id) => {
             foodlib
                 .events()
                 .update_food_prep(FoodPrep {
@@ -274,11 +269,10 @@ async fn save_food_prep(
                 })
                 .await?;
         }
-        _ => {
+        None => {
             foodlib
                 .events()
-                .add_food_prep(FoodPrep {
-                    id: -1,
+                .add_food_prep(NewFoodPrep {
                     event_id: form.event_id,
                     recipe_id: form.recipe_id,
                     prep_date,

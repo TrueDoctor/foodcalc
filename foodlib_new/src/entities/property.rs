@@ -6,6 +6,12 @@ pub struct Property {
     pub name: String,
 }
 
+/// A property that has not been inserted yet.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct NewProperty {
+    pub name: String,
+}
+
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 pub struct IngredientProperties {
     pub ingredient_id: i32,
