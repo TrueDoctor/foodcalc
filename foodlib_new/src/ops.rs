@@ -15,6 +15,7 @@ pub mod users;
 
 #[cfg(test)]
 pub mod events_test;
+pub mod groups;
 #[cfg(test)]
 pub mod ingredients_test;
 #[cfg(test)]

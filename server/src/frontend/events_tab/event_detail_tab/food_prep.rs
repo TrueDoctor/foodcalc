@@ -1,9 +1,14 @@
 use std::collections::hash_map::Entry;
 
+use crate::{
+    frontend::{events_tab::event_detail_tab, html_error, icons, MResponse},
+    FoodLib, MyAppState,
+};
 use axum::{
     extract::{Form, Path, State},
     routing::{delete, get, post},
 };
+use foodlib_new::types::ids::{EventId, FoodPrepId, RecipeId};
 use foodlib_new::{
     auth_context::AuthCtx,
     event::{FoodPrep, NewFoodPrep},
@@ -12,11 +17,6 @@ use foodlib_new::{
 use maud::{html, Markup};
 use serde::Deserialize;
 use time::{macros::format_description, OffsetDateTime};
-
-use crate::{
-    frontend::{events_tab::event_detail_tab, html_error, icons, MResponse},
-    FoodLib, MyAppState,
-};
 
 pub(crate) fn food_prep_router() -> axum::Router<MyAppState> {
     axum::Router::new()
@@ -33,7 +33,7 @@ pub(crate) fn food_prep_router() -> axum::Router<MyAppState> {
 
 #[derive(Deserialize)]
 struct InlinePrepForm {
-    recipe_id: i32,
+    recipe_id: RecipeId,
     prep_date: String,
     use_from: Option<String>,
     use_until: String,
@@ -42,7 +42,7 @@ struct InlinePrepForm {
 async fn create_inline(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Path(event_id): Path<i32>,
+    Path(event_id): Path<EventId>,
     Form(form): Form<InlinePrepForm>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
@@ -69,9 +69,9 @@ async fn create_inline(
 
 #[derive(Deserialize)]
 struct FoodPrepForm {
-    event_id: i32,
-    prep_id: Option<i32>,
-    recipe_id: i32,
+    event_id: EventId,
+    prep_id: Option<FoodPrepId>,
+    recipe_id: RecipeId,
     prep_date: String,
     use_from: Option<String>,
     use_until: String,
@@ -80,7 +80,7 @@ struct FoodPrepForm {
 async fn add_food_prep(
     State(state): State<MyAppState>,
     ctx: AuthCtx,
-    Path(event_id): Path<i32>,
+    Path(event_id): Path<EventId>,
 ) -> Result<Markup, Markup> {
     ctx.assert_can_edit_event(event_id)
         .await
@@ -91,7 +91,7 @@ async fn add_food_prep(
 async fn edit_food_prep(
     State(state): State<MyAppState>,
     ctx: AuthCtx,
-    Path((event_id, prep_id)): Path<(i32, i32)>,
+    Path((event_id, prep_id)): Path<(EventId, FoodPrepId)>,
 ) -> Result<Markup, Markup> {
     ctx.assert_can_edit_event(event_id)
         .await
@@ -110,7 +110,7 @@ async fn edit_food_prep(
 async fn delete_food_prep(
     foodlib: FoodLib,
     ctx: AuthCtx,
-    Path((event_id, prep_id)): Path<(i32, i32)>,
+    Path((event_id, prep_id)): Path<(EventId, FoodPrepId)>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
     ctx.assert_can_edit_food_prep(prep_id).await?;
@@ -121,7 +121,7 @@ async fn delete_food_prep(
 async fn delete_food_prep_dialog(
     state: State<MyAppState>,
     ctx: AuthCtx,
-    Path((event_id, prep_id)): Path<(i32, i32)>,
+    Path((event_id, prep_id)): Path<(EventId, FoodPrepId)>,
 ) -> MResponse {
     ctx.assert_can_edit_event(event_id).await?;
     ctx.assert_can_edit_food_prep(prep_id).await?;
@@ -142,7 +142,7 @@ async fn delete_food_prep_dialog(
 }
 
 /// Renders the add form when `prep` is `None`, the edit form otherwise.
-async fn food_prep_form(state: &MyAppState, event_id: i32, prep: Option<FoodPrep>) -> Markup {
+async fn food_prep_form(state: &MyAppState, event_id: EventId, prep: Option<FoodPrep>) -> Markup {
     let recipes = state.recipes().list().await.unwrap_or_default();
     let now = OffsetDateTime::now_utc();
     let prep_id = prep.as_ref().map(|p| p.id);
@@ -286,7 +286,7 @@ async fn save_food_prep(
     event_detail_tab::event_form(foodlib, ctx, Path(form.event_id)).await
 }
 
-fn format_food_prep(event_id: i32, prep: &FoodPrep, recipe: &Recipe) -> Markup {
+fn format_food_prep(event_id: EventId, prep: &FoodPrep, recipe: &Recipe) -> Markup {
     let time_format = format_description!("[day].[month] [hour]:[minute]");
     let prep_date = prep.prep_date.format(time_format).unwrap_or_default();
     let use_from = prep
@@ -321,7 +321,7 @@ fn format_food_prep(event_id: i32, prep: &FoodPrep, recipe: &Recipe) -> Markup {
 
 pub async fn render_food_prep(
     foodlib: FoodLib,
-    event_id: i32,
+    event_id: EventId,
     default_date: time::OffsetDateTime,
 ) -> MResponse {
     let preps = foodlib.events().get_food_prep_tasks(event_id).await?;
@@ -370,7 +370,7 @@ pub async fn render_food_prep(
 /// never submits an ambiguous empty `datetime-local` (which browsers serialize
 /// as `""` when the time portion is blank).
 fn food_prep_add_row(
-    event_id: i32,
+    event_id: EventId,
     recipes: &[Recipe],
     default_date: time::OffsetDateTime,
 ) -> Markup {

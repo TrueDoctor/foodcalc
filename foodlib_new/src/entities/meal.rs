@@ -1,14 +1,16 @@
+use crate::types::ids::{EventId, IngredientId, MealId, PlaceId, RecipeId};
 use bigdecimal::BigDecimal;
+
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Meal {
-    pub meal_id: i32,
-    pub event_id: i32,
-    pub recipe_id: i32,
+    pub meal_id: MealId,
+    pub event_id: EventId,
+    pub recipe_id: RecipeId,
     pub name: String,
-    pub place_id: i32,
+    pub place_id: PlaceId,
     pub place: String,
     pub start_time: OffsetDateTime,
     pub end_time: OffsetDateTime,
@@ -25,9 +27,9 @@ pub struct Meal {
 /// weighed-in status are derived from the recipe and place when reading.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewMeal {
-    pub event_id: i32,
-    pub recipe_id: i32,
-    pub place_id: i32,
+    pub event_id: EventId,
+    pub recipe_id: RecipeId,
+    pub place_id: PlaceId,
     pub start_time: OffsetDateTime,
     pub end_time: OffsetDateTime,
     pub energy: BigDecimal,
@@ -37,14 +39,14 @@ pub struct NewMeal {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MealIngredient {
-    pub event_id: i32,
-    pub recipe_id: i32,
-    pub ingredient_id: i32,
+    pub event_id: EventId,
+    pub recipe_id: RecipeId,
+    pub ingredient_id: IngredientId,
     pub ingredient: String,
     pub weight: BigDecimal,
     pub energy: BigDecimal,
     pub price: BigDecimal,
     pub servings: i32,
-    pub meal_id: i32,
+    pub meal_id: MealId,
     pub subrecipe_hierarchy: Option<String>,
 }
