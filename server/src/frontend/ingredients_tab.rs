@@ -1,4 +1,7 @@
+use super::{IResponse, MResponse};
+use crate::frontend::{icons, move_group, LOGIN_URL};
 use crate::FoodLib;
+use crate::MyAppState;
 use axum::extract::{Form, Path, Query};
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
@@ -7,6 +10,7 @@ use bigdecimal::BigDecimal;
 use foodlib_new::auth::AuthBackend;
 use foodlib_new::auth_context::AuthCtx;
 use foodlib_new::ingredient::IngredientWithSource;
+use foodlib_new::types::decimal::{Amount, Money};
 use foodlib_new::ops::units::KILOGRAM_UNIT_ID;
 use foodlib_new::user::User;
 use foodlib_new::{
@@ -15,12 +19,7 @@ use foodlib_new::{
     store::Store,
 };
 use maud::{html, Markup};
-use num::{FromPrimitive, ToPrimitive};
 use serde::Deserialize;
-
-use super::{IResponse, MResponse};
-use crate::frontend::{icons, move_group, LOGIN_URL};
-use crate::MyAppState;
 
 pub(crate) fn ingredients_router() -> axum::Router<MyAppState> {
     axum::Router::new()
@@ -66,7 +65,7 @@ pub struct IngredientForm {
     #[serde(default, deserialize_with = "super::empty_as_none")]
     id: Option<i32>,
     name: String,
-    energy: BigDecimal,
+    energy: Amount,
     comment: Option<String>,
     #[serde(default, deserialize_with = "super::empty_as_none")]
     group_id: Option<i32>,
@@ -158,8 +157,8 @@ async fn add_source(
     let source = NewIngredientSource {
         ingredient_id,
         store_id: data.store_id,
-        package_size: data.weight,
-        price: BigDecimal::from_f64(data.price).unwrap(),
+        package_size: Amount::from(data.weight.clone()),
+        price: Money::from_f64(data.price).unwrap(),
         unit_id: KILOGRAM_UNIT_ID,
         url: data.url,
         comment: data.comment,
@@ -179,8 +178,8 @@ async fn update_source(
         id: source_id,
         ingredient_id,
         store_id: data.store_id,
-        package_size: data.weight,
-        price: BigDecimal::from_f64(data.price).unwrap(),
+        package_size: Amount::from(data.weight.clone()),
+        price: Money::from_f64(data.price).unwrap(),
         unit_id: KILOGRAM_UNIT_ID,
         url: data.url,
         comment: data.comment,
@@ -756,7 +755,7 @@ fn format_ingredient_source(
                 }
             }
             td data-label="Weight (kg)" { input class="text" name="weight" value=(source.package_size) disabled[!can_edit]; }
-            td data-label="Price (€)" { input class="text" name="price" value=(source.price.to_f64().unwrap()) disabled[!can_edit]; }
+            td data-label="Price (€)" { input class="text" name="price" value=(source.price.to_f64()) disabled[!can_edit]; }
             td data-label="URL" { input class="text" name="url" value=(source.url.clone().unwrap_or_default()) disabled[!can_edit]; }
             @if can_edit {
                 td class="no-label" { button class="btn btn-primary" hx-post=(format!("/ingredients/sources/{}/{}", ingredient_id, source.id)) hx-include="closest tr" hx-target="#popup" hx-swap="outerHTML" { "Update" } }

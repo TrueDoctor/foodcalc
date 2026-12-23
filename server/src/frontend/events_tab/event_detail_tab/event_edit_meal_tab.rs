@@ -7,8 +7,8 @@ use axum::{
     http::StatusCode,
     routing::{delete, get, post},
 };
-use bigdecimal::BigDecimal;
 use foodlib_new::auth_context::AuthCtx;
+use foodlib_new::types::decimal::Amount;
 use maud::{html, Markup};
 use serde::Deserialize;
 use time::{macros::format_description, OffsetDateTime};
@@ -53,7 +53,7 @@ pub struct MealForm {
     pub place_id: Option<i32>,
     pub start_time: String,
     pub end_time: String,
-    pub energy: BigDecimal,
+    pub energy: Amount,
     pub servings: i32,
     pub comment: Option<String>,
 }
@@ -167,8 +167,8 @@ struct MealDraft {
     place_id: Option<i32>,
     start_time: OffsetDateTime,
     end_time: OffsetDateTime,
-    weight: BigDecimal,
-    energy: BigDecimal,
+    weight: Amount,
+    energy: Amount,
     servings: i32,
     comment: Option<String>,
 }
@@ -191,8 +191,8 @@ impl MealDraft {
             place_id: None,
             start_time: start_time.unwrap_or(noon),
             end_time: start_time.map_or(noon, |t| t + time::Duration::hours(1)),
-            weight: BigDecimal::from(0),
-            energy: BigDecimal::from(2400),
+            weight: Amount::from(0),
+            energy: Amount::from(2400),
             servings: prefill.servings.unwrap_or(1),
             comment: None,
         }

@@ -1,4 +1,4 @@
-use bigdecimal::BigDecimal;
+use crate::types::decimal::{Amount, Money};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
@@ -12,8 +12,8 @@ pub struct Meal {
     pub place: String,
     pub start_time: OffsetDateTime,
     pub end_time: OffsetDateTime,
-    pub weight: BigDecimal,
-    pub energy: BigDecimal,
+    pub weight: Amount,
+    pub energy: Amount,
     pub servings: i32,
     pub comment: Option<String>,
     /// Whether the meal's recipe has been marked "weighed in" (amounts verified
@@ -30,7 +30,7 @@ pub struct NewMeal {
     pub place_id: i32,
     pub start_time: OffsetDateTime,
     pub end_time: OffsetDateTime,
-    pub energy: BigDecimal,
+    pub energy: Amount,
     pub servings: i32,
     pub comment: Option<String>,
 }
@@ -41,9 +41,9 @@ pub struct MealIngredient {
     pub recipe_id: i32,
     pub ingredient_id: i32,
     pub ingredient: String,
-    pub weight: BigDecimal,
-    pub energy: BigDecimal,
-    pub price: BigDecimal,
+    pub weight: Amount,
+    pub energy: Amount,
+    pub price: Money,
     pub servings: i32,
     pub meal_id: i32,
     pub subrecipe_hierarchy: Option<String>,

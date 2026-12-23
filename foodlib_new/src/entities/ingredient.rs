@@ -1,11 +1,11 @@
-use bigdecimal::BigDecimal;
+use crate::types::decimal::{Amount, Money};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Ingredient {
     pub id: i32,
     pub name: String,
-    pub energy: BigDecimal,
+    pub energy: Amount,
     pub comment: Option<String>,
     pub group_id: i32,
 }
@@ -14,7 +14,7 @@ pub struct Ingredient {
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewIngredient {
     pub name: String,
-    pub energy: BigDecimal,
+    pub energy: Amount,
     pub comment: Option<String>,
     pub group_id: i32,
 }
@@ -23,7 +23,7 @@ pub struct NewIngredient {
 pub struct IngredientWithSource {
     pub id: i32,
     pub name: String,
-    pub energy: BigDecimal,
+    pub energy: Amount,
     pub comment: Option<String>,
     pub group_id: i32,
     pub has_sources: bool,
@@ -54,9 +54,9 @@ pub struct IngredientSource {
     pub id: i32,
     pub ingredient_id: i32,
     pub store_id: i32,
-    pub package_size: BigDecimal,
+    pub package_size: Amount,
     pub unit_id: i32,
-    pub price: BigDecimal,
+    pub price: Money,
     pub url: Option<String>,
     pub comment: Option<String>,
 }
@@ -66,9 +66,9 @@ pub struct IngredientSource {
 pub struct NewIngredientSource {
     pub ingredient_id: i32,
     pub store_id: i32,
-    pub package_size: BigDecimal,
+    pub package_size: Amount,
     pub unit_id: i32,
-    pub price: BigDecimal,
+    pub price: Money,
     pub url: Option<String>,
     pub comment: Option<String>,
 }
@@ -77,7 +77,7 @@ pub struct NewIngredientSource {
 pub struct IngredientWeight {
     pub ingredient_id: i32,
     pub unit_id: i32,
-    pub weight: BigDecimal,
+    pub weight: Amount,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

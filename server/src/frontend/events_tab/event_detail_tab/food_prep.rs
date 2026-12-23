@@ -1,5 +1,3 @@
-use std::collections::hash_map::Entry;
-
 use axum::{
     extract::{Form, Path, State},
     routing::{delete, get, post},
@@ -11,6 +9,7 @@ use foodlib_new::{
 };
 use maud::{html, Markup};
 use serde::Deserialize;
+use std::collections::hash_map::Entry;
 use time::{macros::format_description, OffsetDateTime};
 
 use crate::{
