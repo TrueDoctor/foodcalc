@@ -1,4 +1,4 @@
-use crate::types::domain_id::{EventId, MealId, PlaceId, RecipeId};
+use crate::types::domain_id::{EventId, MealId, PlaceId, RecipeId, IngredientId};
 use crate::{
     entities::meal::*,
     error::{Error, Result},

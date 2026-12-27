@@ -1,7 +1,7 @@
 use crate::entities::recipe::{NewRecipe, NewRecipeStep, Recipe, RecipeIngredient, RecipeStep};
 use crate::error::{Error, Result};
 use crate::recipe::{RecipeMetaIngredient, RecipeStats, ResolvedRecipe};
-use crate::types::domain_id::{GroupId, IngredientId, RecipeId, RecipeStepId, UserId};
+use crate::types::domain_id::{GroupId, IngredientId, RecipeId, RecipeStepId, UserId, UnitId};
 use sqlx::PgPool;
 use std::sync::Arc;
 
