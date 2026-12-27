@@ -103,7 +103,7 @@ mod tests {
     }
 }
 
-/// Polymophic representation which allows for a conversion into general timelime Entity Id Item
+/// A polymorphic ID for a timeline meal, shopping tour, or food-preparation task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TimelineEntityId {
     Meal(MealId),
