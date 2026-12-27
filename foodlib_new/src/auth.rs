@@ -19,7 +19,7 @@ pub struct Credentials {
 }
 
 impl AuthUser for User {
-    type Id = i64;
+    type Id = crate::types::domain_id::UserId;
 
     fn id(&self) -> Self::Id {
         self.id
@@ -147,7 +147,7 @@ pub async fn register(
 
 pub async fn change_password(
     backend: &AuthBackend,
-    user_id: i64,
+    user_id: crate::types::domain_id::UserId,
     new_password: String,
 ) -> Result<User> {
     backend

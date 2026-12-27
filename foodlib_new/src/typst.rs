@@ -2,6 +2,7 @@ use crate::entities::allergen::DietaryFlags;
 use crate::entities::property::Property;
 use crate::entities::recipe::{RecipeStep, SubRecipe};
 use crate::ops::export::{EventAllergenInfo, RecipeInfo, SubrecipeSection};
+use crate::types::domain_id::RecipeId;
 use bigdecimal::{BigDecimal, ToPrimitive};
 use sqlx::postgres::types::PgInterval;
 use typst::foundations::Bytes;
@@ -186,7 +187,7 @@ fn format_time(t: time::OffsetDateTime) -> String {
 /// step timing (calibrated for a 3.5 kW induction stove) still matters but
 /// which are too small to warrant a dedicated sheet.
 /// NOTE: production recipe ids — Kochendes Wasser (282), Kochendes Salzwasser (408).
-const WATER_RECIPE_IDS: [i32; 2] = [282, 408];
+const WATER_RECIPE_IDS: [RecipeId; 2] = [RecipeId::new(282), RecipeId::new(408)];
 
 async fn format_recipe_info_typst(info: RecipeInfo) -> eyre::Result<String> {
     let mut out = TEMPLATE_FILE.to_string();
@@ -258,7 +259,7 @@ fn format_recipe_info_body(text: &mut String, info: RecipeInfo) -> eyre::Result<
 /// Keyed by water recipe id (e.g. 408). Water itself ("Wasser") is excluded.
 fn water_extra_ingredients(
     subrecipes: &[SubrecipeSection],
-) -> std::collections::HashMap<i32, Vec<(String, f64)>> {
+) -> std::collections::HashMap<RecipeId, Vec<(String, f64)>> {
     let mut map = std::collections::HashMap::new();
     for section in subrecipes {
         let rows = &section.ingredients;
@@ -296,7 +297,7 @@ fn water_extra_ingredients(
 
 /// The child recipe id a meta-ingredient row refers to, parsed from the last
 /// segment of its `subrecipe_hierarchy` (e.g. "58.282" -> 282).
-fn meta_child_id(sr: &SubRecipe) -> Option<i32> {
+fn meta_child_id(sr: &SubRecipe) -> Option<RecipeId> {
     sr.subrecipe_hierarchy
         .as_deref()?
         .rsplit('.')
@@ -347,8 +348,8 @@ fn format_subrecipe(
     root_recipe: &str,
     prep_for: Option<&[(String, f64)]>,
     weighed_in: bool,
-    prepped_ids: &[i32],
-    water_extras: &std::collections::HashMap<i32, Vec<(String, f64)>>,
+    prepped_ids: &[RecipeId],
+    water_extras: &std::collections::HashMap<RecipeId, Vec<(String, f64)>>,
 ) -> eyre::Result<()> {
     let title = escape_underscore(
         &subrecipes

@@ -18,6 +18,7 @@
 //! failure yields an empty shift list rather than breaking the timeline. Errors
 //! are logged, not propagated.
 
+use crate::types::domain_id::PlaceId;
 use serde::Deserialize;
 use time::{Date, Month, OffsetDateTime, UtcOffset, Weekday};
 
@@ -103,7 +104,7 @@ impl EngelSystem {
     /// Fetch and normalize all shifts for a location. Best-effort: on any
     /// network, HTTP-status or parse error this logs and returns an empty vec,
     /// so a flaky Engelsystem never breaks the timeline.
-    pub async fn get_location_shifts(&self, location_id: i32) -> Vec<EngelShift> {
+    pub async fn get_location_shifts(&self, location_id: PlaceId) -> Vec<EngelShift> {
         match self.try_get_location_shifts(location_id).await {
             Ok(shifts) => shifts,
             Err(e) => {
@@ -115,7 +116,7 @@ impl EngelSystem {
 
     async fn try_get_location_shifts(
         &self,
-        location_id: i32,
+        location_id: PlaceId,
     ) -> Result<Vec<EngelShift>, reqwest::Error> {
         let url = format!(
             "{}{}/locations/{}/shifts",

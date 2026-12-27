@@ -9,6 +9,7 @@ pub mod stores;
 pub mod units;
 // tbd
 pub mod events;
+pub mod groups;
 pub mod inventories;
 pub mod meals;
 pub mod users;
