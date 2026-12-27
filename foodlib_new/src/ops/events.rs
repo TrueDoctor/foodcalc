@@ -1033,7 +1033,7 @@ impl EventOps {
                 e.event_name as name,
                 e.comment,
                 e.group_id as "group_id: GroupId",
-                e.budget 
+                e.budget
             FROM events e
             LEFT JOIN event_meals em ON e.event_id = em.event_id
             LEFT JOIN food_prep fp ON e.event_id = fp.event_id
