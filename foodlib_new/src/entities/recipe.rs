@@ -1,6 +1,5 @@
 use bigdecimal::BigDecimal;
 use serde::{Deserialize, Serialize};
-use sqlx::postgres::types::PgInterval;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Recipe {
@@ -39,8 +38,8 @@ pub struct RecipeStep {
     pub order: f64,
     pub name: String,
     pub description: String,
-    pub fixed_duration: PgInterval,  // duration in seconds
-    pub duration_per_kg: PgInterval, // duration in seconds per kg
+    pub fixed_duration: time::Duration,  // duration in seconds
+    pub duration_per_kg: time::Duration, // duration in seconds per kg
 }
 
 /// A recipe step that has not been inserted yet.
