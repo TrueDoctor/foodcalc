@@ -31,7 +31,7 @@ pub async fn htmx_middleware(
     {
         // User 0 is the admin account seeded into the test databases.
         let user = User {
-            id: UserId(0),
+            id: UserId::new(0),
             username: "test".into(),
             email: "test@example.com".into(),
             is_admin: true,

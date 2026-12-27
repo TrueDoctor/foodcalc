@@ -54,7 +54,7 @@ impl ListFilters {
             .as_deref()
             .unwrap_or("")
             .split(',')
-            .filter_map(|s| s.trim().parse::<i32>().ok().map(InventoryId))
+            .filter_map(|s| s.trim().parse::<i32>().ok().map(InventoryId::from))
             .collect()
     }
 

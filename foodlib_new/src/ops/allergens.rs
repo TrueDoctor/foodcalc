@@ -591,7 +591,7 @@ mod tests {
 
     fn p(name: &str) -> Property {
         Property {
-            id: PropertyId(0),
+            id: PropertyId::new(0),
             name: name.to_string(),
         }
     }

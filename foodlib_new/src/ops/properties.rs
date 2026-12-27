@@ -259,7 +259,7 @@ impl PropertyOps {
         derived.sort();
         derived.dedup();
 
-        let default_property = PropertyId(0);
+        let default_property = PropertyId::new(0);
         for name in derived {
             properties.push(Property {
                 id: default_property,

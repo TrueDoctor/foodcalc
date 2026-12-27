@@ -187,7 +187,7 @@ fn format_time(t: time::OffsetDateTime) -> String {
 /// step timing (calibrated for a 3.5 kW induction stove) still matters but
 /// which are too small to warrant a dedicated sheet.
 /// NOTE: production recipe ids — Kochendes Wasser (282), Kochendes Salzwasser (408).
-const WATER_RECIPE_IDS: [RecipeId; 2] = [RecipeId(282), RecipeId(408)];
+const WATER_RECIPE_IDS: [RecipeId; 2] = [RecipeId::new(282), RecipeId::new(408)];
 
 async fn format_recipe_info_typst(info: RecipeInfo) -> eyre::Result<String> {
     let mut out = TEMPLATE_FILE.to_string();

@@ -57,7 +57,7 @@ const MIN_COL_REM: f64 = 2.75;
 
 /// Engelsystem location whose helper shifts are shown on the timeline.
 /// Hardcoded for v1 (the event's kitchen location).
-const ENGELSYSTEM_LOCATION_ID: PlaceId = PlaceId(4);
+const ENGELSYSTEM_LOCATION_ID: PlaceId = PlaceId::new(4);
 
 /// Which kind of activity a timeline bar represents. Drives the bar color and
 /// the legend, mirroring the categories from the original Excel legend.
@@ -432,7 +432,7 @@ fn lane_sort_key(item: &TimelineItem) -> (OffsetDateTime, String, TimelineEntity
     (
         item.start,
         item.label.clone(),
-        item.id.unwrap_or(TimelineEntityId::Meal(MealId(i32::MAX))),
+        item.id.unwrap_or(TimelineEntityId::Meal(MealId::new(i32::MAX))),
     ) // TODO: remove this hack once TimelineEntityId can be sorted without a default value.
 }
 
@@ -882,7 +882,7 @@ async fn handle_move(
 
     match form.kind.as_str() {
         "meal" => {
-            let meal_id = MealId(form.id);
+            let meal_id = MealId::new(form.id);
             let m = foodlib.meals().get_meal(meal_id).await?;
             // Preserve the meal's duration on a plain move; honor end_min on a
             // resize. Guard against a non-positive span by falling back to the
@@ -908,13 +908,13 @@ async fn handle_move(
                 .await?;
         }
         "tour" => {
-            let tour_id = ShoppingTourId(form.id);
+            let tour_id = ShoppingTourId::new(form.id);
             let mut tour = foodlib.events().get_shopping_tour(tour_id).await?;
             tour.tour_date = new_start;
             foodlib.events().update_shopping_tour(tour).await?;
         }
         "prep" => {
-            let prep_id = FoodPrepId(form.id);
+            let prep_id = FoodPrepId::new(form.id);
             let mut prep = foodlib.events().get_food_prep(prep_id).await?;
             // Keep the use window's length relative to the (possibly changed)
             // prep time so a moved prep still "uses until" the same offset.
@@ -969,7 +969,7 @@ mod tests {
         let at = |h: u8| PrimitiveDateTime::new(day, Time::from_hms(h, 0, 0).unwrap()).assume_utc();
         TimelineItem {
             kind: ItemKind::Meal,
-            id: Some(TimelineEntityId::Meal(MealId(1))),
+            id: Some(TimelineEntityId::Meal(MealId::new(1))),
             label: label.to_string(),
             detail: None,
             start: at(start_h),

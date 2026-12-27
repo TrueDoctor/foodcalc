@@ -15,7 +15,7 @@ async fn test_create_store(pool: sqlx::PgPool) {
 
     let created = ops.create(store.clone()).await.unwrap();
     assert_eq!(created.name, store.name);
-    assert!(created.id > StoreId(0));
+    assert!(created.id > StoreId::new(0));
 
     // Verify it exists in DB
     let fetched = ops.get(created.id).await.unwrap();
@@ -27,11 +27,11 @@ async fn test_get_store(pool: sqlx::PgPool) {
     let ops = StoreOps::new(pool.into());
 
     // Get existing store from fixture
-    let store = ops.get(StoreId(1)).await.unwrap();
+    let store = ops.get(StoreId::new(1)).await.unwrap();
     assert_eq!(store.name, "Local Grocery");
 
     // Test getting non-existent store
-    let err = ops.get(StoreId(9999)).await.unwrap_err();
+    let err = ops.get(StoreId::new(9999)).await.unwrap_err();
     assert!(matches!(err, Error::Database(_)));
 }
 
@@ -40,7 +40,7 @@ async fn test_get_by_name(pool: sqlx::PgPool) {
     let ops = StoreOps::new(pool.into());
 
     let store = ops.get_by_name("Local Grocery").await.unwrap();
-    assert_eq!(store.id, StoreId(1));
+    assert_eq!(store.id, StoreId::new(1));
 
     let err = ops.get_by_name("NonExistentStore").await.unwrap_err();
     assert!(matches!(err, Error::Database(_)));
@@ -101,8 +101,8 @@ async fn test_list_stores(pool: sqlx::PgPool) {
 
     // Verify stores from fixture are present
     let local = stores.iter().find(|s| s.name == "Local Grocery").unwrap();
-    assert_eq!(local.id, StoreId(1));
+    assert_eq!(local.id, StoreId::new(1));
 
     let farmers = stores.iter().find(|s| s.name == "Farmers Market").unwrap();
-    assert_eq!(farmers.id, StoreId(2));
+    assert_eq!(farmers.id, StoreId::new(2));
 }

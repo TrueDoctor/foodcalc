@@ -9,7 +9,7 @@ use crate::{
 };
 
 /// Kilograms (`unit_id = 0`). Ingredient source package sizes are entered in kg.
-pub const KILOGRAM_UNIT_ID: UnitId = UnitId(0);
+pub const KILOGRAM_UNIT_ID: UnitId = UnitId::new(0);
 
 #[derive(Clone)]
 pub struct UnitOps {

@@ -18,7 +18,7 @@ use metro_scrape::article::{Article, Bundle};
 use metro_scrape::request::fetch_articles_from_urls;
 
 /// Metro is `store_id = 0` per legacy `foodlib::ingredients::METRO`.
-pub const METRO_STORE_ID: StoreId = StoreId(0);
+pub const METRO_STORE_ID: StoreId = StoreId::new(0);
 
 /// Package weight of a bundle in kilograms.
 ///
@@ -143,7 +143,7 @@ impl MetroSyncOps {
         // ingredient with no data.
         for m in &fetched.missing {
             let who = match m.ingredient_id {
-                Some(id) => label(IngredientId(id)),
+                Some(id) => label(IngredientId::new(id)),
                 None => format!("Metro article {}", m.betty_id),
             };
             let reason = if m.reasons.is_empty() {
@@ -159,7 +159,7 @@ impl MetroSyncOps {
 
         for (ingredient_id, article) in fetched.articles {
             // Wrap the raw i32 in an IngredientId for type safety -> Allow metro-scrape to work without domain types.
-            let ingredient_id = IngredientId(ingredient_id);
+            let ingredient_id = IngredientId::new(ingredient_id);
             // One ingredient_id can have multiple sources (rare); apply to whichever source
             // matches this article.
             let matching: Vec<&MetroSource> = sources
